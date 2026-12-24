@@ -53,7 +53,6 @@ section{min-height:var(--h)}
 #who{display:flex;flex-wrap:wrap;margin:.7rem 0 .2rem;min-height:3rem}
 .chip{display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:2rem;margin:0 .5rem .5rem 0;font-weight:900;font-size:1.25rem;white-space:nowrap}
 .chip small{font-weight:700;margin-left:.6rem;font-size:1.05rem;opacity:.8}.chip.off{opacity:.45}
-.pickh{display:flex;align-items:baseline;justify-content:space-between;margin-top:.7rem;font-weight:700}
 .mix{display:flex;flex-wrap:wrap;margin:.5rem 0 .6rem}.mix button{margin:0 .5rem .5rem 0;padding:.3rem .9rem;min-height:2.6rem;white-space:nowrap}
 #lobby .go button{font-size:1.3rem;margin:0 .7rem .4rem 0}
 .tall #lobby{grid-template-columns:minmax(0,1fr);align-content:center;grid-gap:1rem;padding:1.2rem}.tall #qr{width:13rem;height:13rem;padding:.7rem;margin:0 auto}
@@ -135,15 +134,20 @@ section{min-height:var(--h)}
 .chip{padding:.2rem 1rem .2rem .25rem}.chip .face{margin-right:.5rem}#who .chip{border-radius:2rem;min-height:0;border:.2rem solid #fff}#who .chip.ready{border-color:var(--sun);background:var(--sun)}
 #champf .face{width:9rem;height:9rem;font-size:4.5rem;margin:0 auto}.tall #champf .face{width:7rem;height:7rem}
 #final div{align-items:center}#final .face{margin-right:.7rem}#final span:nth-child(2){flex:1;text-align:left}
-/* Einstellungen */
-#settings{max-width:66rem;margin:0 auto;padding:1.4rem 2rem;display:flex;flex-direction:column;justify-content:center}
-#settings h1{font-size:2.6rem;color:var(--sun);margin-bottom:.7rem}
+/* Einstellungen und Themen */
+.page{max-width:66rem;margin:0 auto;padding:1.4rem 2rem;display:flex;flex-direction:column;justify-content:center}
+.page h1{font-size:2.6rem;color:var(--sun);margin-bottom:.7rem}
 .srow{display:grid;grid-template-columns:18rem minmax(0,1fr);align-items:center;border-top:.1rem solid var(--deep);padding:.35rem 0}
 .srow b{font-size:1.2rem;line-height:1.2}.srow .mix{margin:0}.srow .mix button{margin:.2rem .5rem .2rem 0;font-size:1.1rem}
 .sbtn{margin-top:.9rem;display:flex;flex-wrap:wrap}.sbtn button{margin:0 .7rem .3rem 0;font-size:1.2rem}
-.tall .srow,.ph .srow{grid-template-columns:minmax(0,1fr)}.tall #settings,#settings.ph{padding:1rem 1.2rem}.tall #settings h1,#settings.ph h1{font-size:2rem;padding-right:3.2rem}
-#settings.ph .srow{padding:.6rem 0}#settings.ph .mix button{min-height:2.8rem}.ph .sbtn{position:sticky;bottom:0;background:var(--bg);padding:.6rem 0;margin:0}.ph .sbtn button{flex:1;margin:0 .3rem 0 0;font-size:1.05rem;padding:.4rem}
+.tall .srow,.ph .srow{grid-template-columns:minmax(0,1fr)}.tall .page,.page.ph{padding:1rem 1.2rem}.tall .page h1,.page.ph h1{font-size:2rem;padding-right:3.2rem}
+.page.ph .srow{padding:.6rem 0}.page.ph .mix button{min-height:2.8rem}.ph .sbtn{position:sticky;bottom:0;background:var(--bg);padding:.6rem 0;margin:0}.ph .sbtn button{flex:1;margin:0 .3rem 0 0;font-size:1.05rem;padding:.4rem}
 #popts{width:100%}
+#themes.page{max-width:76rem}#themes h1{margin-bottom:.3rem}#themes .srow{grid-template-columns:11rem minmax(0,1fr)}.tall #themes .srow,#themes.ph .srow{grid-template-columns:minmax(0,1fr)}
+#themes .mix small{margin-left:.45rem;font-size:.85em;font-weight:500;opacity:.75}#themes .mix button:disabled{opacity:.35}
+#tnow{display:flex;align-items:baseline;justify-content:space-between;font-weight:900;font-size:1.3rem}#tnow span:last-child{flex:none;margin-left:1rem;color:var(--sun)}
+#tmsg{margin:.1rem 0 .7rem}#tmsg.warn{color:var(--sun);font-weight:700}
+.pick{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;margin:.7rem 0 .6rem}.pick b{display:block;font-size:1.2rem;line-height:1.25}.pick span span{font-weight:500;color:var(--soft)}.pick em{flex:none;font-style:normal;margin-left:1rem}
 /* Profil */
 #profile{max-width:32rem;margin:0 auto;padding:1rem 1.2rem 1.4rem;display:flex;flex-direction:column}
 #profile h1,#profile h2{color:var(--sun)}#profile h1{font-size:2rem;padding-right:3.2rem}#profile h2{font-size:1.2rem;margin:1rem 0 .4rem}
@@ -198,8 +202,7 @@ section{min-height:var(--h)}
   <p id="code">··· ··· ···</p>
   <div id="who"></div>
   <p class="soft" id="hint"></p>
-  <div class="pickh"><span>Musik (mehrere möglich)</span><span class="soft" id="cnt"></span></div>
-  <div class="mix" id="mix"></div>
+  <button class="pick" id="mix"><span><span>Themen</span><b id="mixn"></b><span id="cnt"></span></span><em>Ändern</em></button>
   <p class="soft" id="rules"></p>
   <div class="go"><button class="main" id="go">Spiel starten</button><button id="opts">Einstellungen</button><button id="reset">Karten löschen</button><button id="leave">Zurück</button></div>
  </div>
@@ -251,13 +254,21 @@ section{min-height:var(--h)}
   <button class="main" id="send"></button>
  </div>
  <div id="pmid"><h1 id="pbig"></h1><p id="psub"></p><div id="pres" hidden></div><p id="plink" hidden style="margin-top:.6rem">Song öffnen: <a id="lap" target="_blank" rel="noopener" style="color:#fff">Apple Music</a> · <a id="lsp" target="_blank" rel="noopener" style="color:#fff">Spotify-Suche</a></p></div>
- <div id="pmix" hidden><div class="pickh"><span>Musik (mehrere möglich)</span><span class="soft" id="pcnt"></span></div><div class="mix" id="pm"></div></div>
+ <button class="pick" id="pmix" hidden><span><span>Themen</span><b id="pmixn"></b><span id="pcnt"></span></span><em>Ändern</em></button>
  <button id="popts" hidden>Einstellungen</button>
  <button class="main" id="pgo" hidden></button><button id="pother" hidden></button><button id="votes" hidden></button>
  <div id="mine" hidden><h2></h2><div></div></div>
 </section>
 
-<section id="settings" hidden>
+<section id="themes" hidden>
+ <h1>Themen</h1>
+ <p id="tnow"><span id="tsum"></span><span id="tcnt" role="status"></span></p>
+ <p id="tmsg" class="soft"></p>
+ <div id="thl"></div>
+ <div class="sbtn"><button class="main" id="tok">Fertig</button><button id="tall">Alles gemischt</button></div>
+</section>
+
+<section id="settings" class="page" hidden>
  <h1>Einstellungen</h1>
  <div id="setl"></div>
  <div class="sbtn"><button class="main" id="sok">Fertig</button><button id="sdef">Alles auf Standard</button></div>
@@ -276,7 +287,8 @@ section{min-height:var(--h)}
 
 <button id="fs" aria-label="Vollbild" title="Vollbild" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 
-<script src="songs.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="songs.js?v=7"></script>
+<script src="songs2.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
