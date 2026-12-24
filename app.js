@@ -6,6 +6,7 @@ var FLAG={de:"d",rock:"r",hip:"h",dance:"e",party:"p",film:"f",fun:"l",xmas:"w",
 // Musikvideo zur Auflösung: erst video.php (1 Suche je Song, 30 Tage gemerkt), sonst suche.php vom Klickschätzer
 var VIDEO=window.OW_VIDEO||["https://aufecht.de/klick/video.php","https://aufecht.de/klick/suche.php"];
 var BROKERS=window.OW_BROKERS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"]; // 1. Zeichen des Codes: A oder B
+var COLS=["#ff8a1f","#ffd23f","#ff8fb0","#8fe3c6","#9cc8ff","#d3b5ff","#ff7a6b","#c6e36a"];
 var DEC={196:"#ff8a1f",197:"#ffd23f",198:"#ff8fb0",199:"#8fe3c6",200:"#9cc8ff",201:"#d3b5ff",202:"#ffffff"};
 
 function $(i){return document.getElementById(i)}
@@ -23,7 +24,15 @@ function norm(s){
 function first(a){return a.split(/ & | feat|, /)[0]}
 function card(i){var s=SONGS[i],c=el("div","card");c.style.background=DEC[Math.floor(s.y/10)]||"#fff";c.appendChild(el("b","",s.y));c.appendChild(el("span","",s.t));c.appendChild(el("span","",s.a));return c}
 function fill(box,kids){box.textContent="";kids.forEach(function(k){box.appendChild(k)})}
-var SCREENS=["start","lobby","guess","reveal","end","phone"];
+// Gesicht: Foto oder Anfangsbuchstabe auf Farbe
+function okPic(s){return typeof s==="string"&&s.length<20000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s)}
+function face(p){
+ var f=el("span","face");f.style.background=COLS[p.col]||COLS[0];
+ if(okPic(p.pic)){var i=el("img");i.alt="";i.src=p.pic;f.appendChild(i)}else f.textContent=(p.name||"?").charAt(0).toUpperCase();
+ return f;
+}
+function hash(s){var a=2166136261,b=5381;for(var i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619)>>>0;b=(Math.imul(b,33)^s.charCodeAt(i))>>>0}return a.toString(36)+b.toString(36)}
+var SCREENS=["start","lobby","guess","reveal","end","phone","profile"];
 function screen(n){SCREENS.forEach(function(s){show(s,s===n)});fit()}
 function has(s,f){return s.f.indexOf(f)>=0}
 // Weihnachten und reines Ü18 kommen nur vor, wenn sie ausdrücklich gewählt sind
@@ -45,8 +54,8 @@ function songsFor(m){
 function fit(){
  var root=document.documentElement,W=window.innerWidth,H=window.innerHeight,s=SCREENS.filter(function(n){return!$(n).hidden})[0];
  if(!s||!W||!H)return;
- var a=document.activeElement;if(s==="phone"&&a&&a.type==="text")return; // Tastatur offen
- var tall=W<H*1.05,mob=s==="phone",min=mob?12.5:6,size=mob?Math.max(16,Math.min(19,W/22)):tall?Math.min(W/24,H/42):H<600?Math.min(W/64,H/33):Math.min(W/80,H/45); // kleine Bildschirme: größer anfangen
+ var a=document.activeElement;if((s==="phone"||s==="profile")&&a&&a.type==="text")return; // Tastatur offen
+ var tall=W<H*1.05,mob=s==="phone"||s==="profile",min=mob?12.5:6,size=mob?Math.max(16,Math.min(19,W/22)):tall?Math.min(W/24,H/42):H<600?Math.min(W/64,H/33):Math.min(W/80,H/45); // kleine Bildschirme: größer anfangen
  root.className=tall?"tall":"";root.style.setProperty("--h",H+"px");
  for(var i=0;i<40;i++){
   root.style.fontSize=size+"px";
@@ -77,14 +86,34 @@ function awake(){if(navigator.wakeLock&&!document.hidden&&(!lockW||lockW.release
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&(tv||isPhone))awake()});
 
 // ---------- Verbindung (öffentliche MQTT-Vermittler, ohne Konto) ----------
+// Alles ist Ende-zu-Ende verschlüsselt (AES-GCM). Schlüssel und Kanalname entstehen aus dem Code auf dem Fernseher,
+// der Code selbst wird nie übertragen. Wer ihn nicht kennt, kann weder mitlesen noch mitspielen.
+var subtle=window.crypto&&crypto.subtle,CODE=/^[AB][A-Z0-9]{8}$/,vaults={};
+function vault(c){
+ if(!vaults[c])vaults[c]=subtle.importKey("raw",new Uint8Array(utf8(c)),"PBKDF2",false,["deriveBits"]).then(function(k){
+  return subtle.deriveBits({name:"PBKDF2",salt:new Uint8Array(utf8("ohrwurm-v3")),iterations:100000,hash:"SHA-256"},k,384);
+ }).then(function(b){
+  var u=new Uint8Array(b),t="";for(var i=0;i<16;i++)t+=("0"+u[i].toString(16)).slice(-2);
+  return subtle.importKey("raw",u.slice(16),"AES-GCM",false,["encrypt","decrypt"]).then(function(k){return{t:"ohrwurm/"+t+"/",k:k}});
+ });
+ return vaults[c];
+}
+function cleanCode(s){return String(s).toUpperCase().replace(/[^A-Z0-9]/g,"")}
+function spaced(c){return c.replace(/(...)(?=.)/g,"$1 ")}
 function utf8(s){return unescape(encodeURIComponent(s)).split("").map(function(c){return c.charCodeAt(0)})}
 function str(s){var b=utf8(s);return[b.length>>8,b.length&255].concat(b)}
 function packet(type,body){var n=body.length,l=[];do{var d=n%128;n=Math.floor(n/128);l.push(n?d|128:d)}while(n);return new Uint8Array([type].concat(l,body))}
 function text(b){var s="";for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return decodeURIComponent(escape(s))}
-function connect(url,sub,onOpen,onMsg,onClose){
- var ws,ok=false,dead=false,buf=[],last=Date.now(),timer;
+function connect(url,key,sub,onOpen,onMsg,onClose){
+ var ws,ok=false,dead=false,buf=[],last=Date.now(),timer,rx=Promise.resolve(),tx=Promise.resolve();
  function end(){if(dead)return;dead=true;clearInterval(timer);try{ws.close()}catch(e){}onClose(ok)}
  try{ws=new WebSocket(url,"mqtt")}catch(e){setTimeout(end,0);return{send:function(){},close:function(){dead=true}}}
+ function read(u){
+  if(u.length<29||u.length>200000)return;
+  rx=rx.then(function(){return subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},key,u.subarray(12))}).then(function(p){
+   var x=JSON.parse(text(new Uint8Array(p)));if(x&&typeof x==="object"&&!dead)onMsg(x);
+  }).catch(function(e){if(e&&e.name!=="OperationError"&&window.console)console.log(e)});
+ }
  ws.binaryType="arraybuffer";
  ws.onopen=function(){ws.send(packet(16,str("MQTT").concat([4,2,0,60],str("ow"+Math.random().toString(36).slice(2,14)))))};
  ws.onclose=ws.onerror=end;
@@ -96,7 +125,7 @@ function connect(url,sub,onOpen,onMsg,onClose){
    var t=buf[0]>>4,b=buf.slice(i,i+len);buf=buf.slice(i+len);
    if(t===2){if(b[1]){end();return}ws.send(packet(130,[0,1].concat(str(sub),[0])))}
    else if(t===9){ok=true;onOpen()}
-   else if(t===3){var x=null;try{x=JSON.parse(text(b.slice(2+(b[0]<<8)+b[1])))}catch(err){}if(x&&typeof x==="object")onMsg(x)}
+   else if(t===3)read(new Uint8Array(b.slice(2+(b[0]<<8)+b[1])));
   }
  };
  timer=setInterval(function(){
@@ -104,9 +133,13 @@ function connect(url,sub,onOpen,onMsg,onClose){
   if(idle>(ok?45000:8000)){end();return}
   if(ok&&ws.readyState===1&&idle>15000)ws.send(new Uint8Array([192,0]));
  },4000);
- return{send:function(topic,o){if(ok&&!dead&&ws.readyState===1)ws.send(packet(48,str(topic).concat(utf8(JSON.stringify(o)))))},close:function(){dead=true;clearInterval(timer);try{ws.close()}catch(e){}}};
+ return{send:function(topic,o){
+  var iv=crypto.getRandomValues(new Uint8Array(12)),d=new Uint8Array(utf8(JSON.stringify(o)));
+  tx=tx.then(function(){return subtle.encrypt({name:"AES-GCM",iv:iv},key,d)}).then(function(c){
+   if(ok&&!dead&&ws.readyState===1)ws.send(packet(48,str(topic).concat(Array.prototype.slice.call(iv),Array.prototype.slice.call(new Uint8Array(c)))));
+  }).catch(function(){});
+ },close:function(){dead=true;clearInterval(timer);try{ws.close()}catch(e){}}};
 }
-function route(c,to){return"ohrwurm/"+c+"/"+to}
 
 // ---------- Hörprobe von Apple (iTunes Search API, ohne Schlüssel) ----------
 var jn=0;
@@ -151,21 +184,33 @@ function findVideo(i){
 }
 
 // ---------- Fernseher: Spielstand ----------
-var tv=false,link=null,code="",phase="start",P=[],mix="all",round=0,used=store("ow_used")||[],cur=null,opts=null,endsAt=0,left=0,winner=null,timer=0,gen=0,coming=null,video=null,yt=null,ytReady=null,audio=new Audio(),fails=0,paused=0,isPhone=false;
+var tv=false,link=null,code="",phase="start",P=[],mix="all",round=0,used=store("ow_used")||[],cur=null,opts=null,endsAt=0,left=0,winner=null,timer=0,gen=0,coming=null,video=null,yt=null,ytReady=null,audio=new Audio(),fails=0,paused=0,isPhone=false,game="",box=null,shownAt=0;
 audio.loop=true;audio.preload="auto";
 var ABC="CDEFHJKLMNPRTUVWXY3479";
 function here(p){return Date.now()-p.seen<30000}
 function chef(){var h=P.filter(here);return h.length?h[0].id:""}
 function pool(){return songsFor(mix)}
+function tok(){return phase+":"+round}
+function ready(p){return p.rdy===tok()}
+function away(f){return P.filter(function(p){return here(p)&&!f(p)})}
+function allReady(){return P.some(here)&&!away(ready).length}
+function names(l){return l.map(function(p){return p.name}).join(", ")}
+function need(){return Math.floor(P.filter(here).length/2)+1} // Überspringen braucht die Mehrheit
+function votes(){return P.filter(function(p){return here(p)&&p.skip===round}).length}
 function sync(){
- if(!link||!code)return;
- var o={p:phase,r:round,g:GOAL,c:chef(),m:mix,pl:P.map(function(p){return[p.id,p.name,p.cards,p.ans?1:0,here(p)?1:0,p.res||0]})};
- if(phase==="guess"){o.o=opts;o.e=Math.max(0,Math.round((paused||endsAt-Date.now())/1000));if(paused)o.z=1}
+ if(!link||!box)return;
+ var o={p:phase,r:round,q:game,g:GOAL,c:chef(),m:mix,pl:P.map(function(p){return[p.id,p.name,p.cards,p.ans?1:0,here(p)?1:0,p.res||0,ready(p)?1:0,p.ph||""]})};
+ if(phase==="guess"){o.o=opts;o.e=Math.max(0,Math.round((paused||endsAt-Date.now())/1000));o.k=P.filter(function(p){return p.skip===round}).map(function(p){return p.id});o.n=need();if(paused)o.z=1}
  if(phase==="reveal"){o.s=cur.i;o.w=winner?winner.id:"";o.u=/^https:\/\//.test(cur.link)?cur.link:""}
- link.send(route(code,"alle"),o);
+ link.send(box.t+"alle",o);
 }
-function save(){store("ow_game",{at:Date.now(),mix:mix,p:P.map(function(p){return[p.id,p.name,p.cards]})})}
-function chips(box,cls){fill(box,P.map(function(p){var c=el("div","chip"+(here(p)?"":" off")+(cls?cls(p):""),p.name);c.appendChild(el("small","",here(p)?p.cards.length:"weg"));return c}))}
+function save(){store("ow_game",{at:Date.now(),mix:mix,q:game,p:P.map(function(p){return{id:p.id,name:p.name,col:p.col,pic:p.pic,ph:p.ph,cards:p.cards}})})}
+function chips(to,cls,click){fill(to,P.map(function(p){
+ var c=el(click?"button":"div","chip"+(here(p)?"":" off")+(cls?cls(p):""));c.appendChild(face(p));c.appendChild(document.createTextNode(p.name));
+ c.appendChild(el("small","",!here(p)?"weg":click?(ready(p)?"bereit":"noch nicht bereit"):p.cards.length));
+ if(click){c.type="button";c.setAttribute("data-p",p.id);c.title=p.name+" entfernen";c.onclick=function(){click(p)}}return c}))}
+function kick(p){over(p.name+" aus der Runde nehmen?","Behalten",function(){show("over",false);$("go").focus()},"Entfernen",function(){show("over",false);P=P.filter(function(x){return x!==p});p.gone=1;out[p.id]=Date.now();draw();sync();$("go").focus()})}
+var out={};
 // Musikauswahl: mehrere Genres kombinierbar, Ü18 fragt einmal nach
 var ask18=0;
 function mixes(box,cb,now){
@@ -191,18 +236,27 @@ function draw(){
  if(phase==="lobby"){
   var f=document.activeElement&&$("mix").contains(document.activeElement)&&document.activeElement.getAttribute("data-k");
   P=P.filter(function(p){return here(p)||p.cards.length||Date.now()-p.seen<120000});
-  chips($("who"));mixes($("mix"),setMix,mix);if(f)$("mix").querySelector("[data-k='"+f+"']").focus();$("cnt").textContent=pool().length+" Songs";
+  var fp=document.activeElement&&document.activeElement.getAttribute("data-p");
+  chips($("who"),function(p){return ready(p)&&here(p)?" ready":""},kick);if(fp&&$("who").querySelector("[data-p='"+fp+"']"))$("who").querySelector("[data-p='"+fp+"']").focus();
+  mixes($("mix"),setMix,mix);if(f)$("mix").querySelector("[data-k='"+f+"']").focus();$("cnt").textContent=pool().length+" Songs";
   var n=P.filter(here).length,had=P.some(function(p){return p.cards.length});
-  $("hint").textContent=!code?"Verbindung wird aufgebaut …":!P.length?"Noch niemand da.":n<2?"Mit mehreren macht es mehr Spaß.":P[0].name&&"Starten kann der Fernseher oder "+(P.filter(here)[0]||P[0]).name+" am Handy.";
-  $("go").disabled=!n;$("go").textContent=had?"Weiterspielen":"Spiel starten";show("reset",had);fit();
+  $("hint").textContent=!box?"Verbindung wird aufgebaut …":!P.length?"Noch niemand da.":!n?"Alle Handys sind gerade weg.":!allReady()?"Es fehlt noch: "+names(away(ready)):"Alle bereit! Starten kann der Fernseher oder "+P.filter(here)[0].name+" am Handy.";
+  var dis=!allReady();$("go").disabled=dis;if(!dis&&document.activeElement===document.body)$("go").focus();$("go").textContent=had?"Weiterspielen":"Spiel starten";show("reset",had);fit();
  }
- if(phase==="guess"){chips($("done"),function(p){return p.ans?" done":""});fit()}
+ if(phase==="guess"){chips($("done"),function(p){return p.ans?" done":""});var v=votes();$("skip").textContent="Überspringen"+(v?" ("+v+" von "+need()+")":"");fit()}
+ if(phase==="reveal"){
+  Array.prototype.forEach.call($("rank").children,function(d){var p=P.filter(function(x){return x.id===d.getAttribute("data-p")})[0];d.classList.toggle("ready",!!p&&ready(p))});
+  $("rwait").textContent=!P.some(here)?"":allReady()?"Alle bereit, es geht weiter …":"Es fehlt noch: "+names(away(ready));
+ }
 }
 function host(){
  if(isLocal)return;
+ if(!subtle){$("msg").textContent="Dieser Browser ist zu alt für die sichere Verbindung. Bitte einen aktuelleren verwenden.";return}
  tv=true;phase="lobby";
  var g=store("ow_game");
- if(!P.length&&g&&Date.now()-g.at<108e5&&g.p.some(function(p){return p[2].length})){mix=g.mix;P=g.p.map(function(p){return{id:p[0],name:p[1],cards:p[2],seen:0,ans:null,res:0}})}
+ if(!P.length&&g&&Date.now()-g.at<108e5&&g.q&&g.p.some(function(p){return p.cards.length})){mix=g.mix;game=g.q;P=g.p.map(function(p){p.seen=0;p.ans=null;p.res=0;return p})}
+ else if(!P.length)store("ow_game",{at:0,p:[]}); // alte Fotos nicht liegen lassen
+ if(!game)game=Math.random().toString(36).slice(2,8);
  full(true);awake();
  // Ton durch diesen Tastendruck freischalten
  audio.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";var pr=audio.play();if(pr&&pr.catch)pr.catch(function(){});
@@ -211,11 +265,16 @@ function host(){
 function toStart(m){gen++;stopAll();tv=false;phase="start";if(link)link.close();link=null;show("over",false);screen("start");$("msg").textContent=m||"";$("host").focus()}
 function tvLink(n){
  if(!tv)return;
- var id=store("ow_code");
- if(!/^[A-Z0-9]{5}$/.test(id||"")){id="";for(var i=0;i<5;i++)id+=ABC.charAt(rnd(ABC.length));store("ow_code",id)}
- var c="AB".charAt(n)+id;
- link=connect(BROKERS[n],route(c,"tv"),function(){if(code!==c){code=c;$("code").textContent=c;drawQR()}draw();sync()},onPhone,function(was){
-  setTimeout(function(){tvLink(code||was?n:(n+1)%BROKERS.length)},1500);
+ var s=store("ow_code3");
+ if(!s||!/^[A-Z0-9]{8}$/.test(s.c)||Date.now()-s.at>864e5){ // jeden Tag ein neuer Code
+  var r=crypto.getRandomValues(new Uint32Array(8)),id="";for(var i=0;i<8;i++)id+=ABC.charAt(r[i]%ABC.length);s={c:id,at:Date.now()};store("ow_code3",s);
+ }
+ var c=code||"AB".charAt(n)+s.c;
+ vault(c).then(function(v){
+  if(!tv)return;
+  link=connect(BROKERS[n],v.k,v.t+"tv",function(){box=v;if(code!==c){code=c;$("code").textContent=spaced(c);drawQR()}draw();sync()},onPhone,function(was){
+   setTimeout(function(){tvLink(code||was?n:(n+1)%BROKERS.length)},1500);
+  });
  });
 }
 function drawQR(){
@@ -225,26 +284,34 @@ function drawQR(){
  var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";s.crossOrigin="anonymous";
  s.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";s.onload=go;document.head.appendChild(s);
 }
-function allIn(r){if(!paused&&P.some(here)&&P.filter(here).every(function(x){return x.ans}))setTimeout(function(){if(phase==="guess"&&r===round&&!paused)reveal()},600)}
+function allIn(r){if(!paused&&P.some(here)&&!away(function(p){return p.ans}).length)setTimeout(function(){if(phase==="guess"&&r===round&&!paused&&!away(function(p){return p.ans}).length)reveal()},900)}
+// Weiter geht es erst, wenn alle verbundenen Handys bereit sind
+function goOn(){
+ if(!allReady())return;
+ if(phase==="end")return again();
+ if(phase!=="reveal")return;
+ var r=round;setTimeout(function(){if(phase==="reveal"&&round===r&&allReady())nextRound()},Math.max(1200,shownAt+3500-Date.now()));
+}
 function onPhone(m){
- if(typeof m.i!=="string"||m.i.length>20)return;
- var p=P.filter(function(x){return x.id===m.i})[0],was=p&&here(p);
+ if(typeof m.i!=="string"||m.i.length<8||m.i.length>40)return;
+ // Die Kennung bleibt geheim, die anderen Handys sehen nur ihren Fingerabdruck
+ var id=hash(m.i),p=P.filter(function(x){return x.id===id})[0],was=p&&here(p);
  if(m.c==="join"){
   var n=String(m.n||"").replace(/\s+/g," ").trim().slice(0,12)||"Gast";
-  if(!p){if(P.length>=MAXP)return;p={id:m.i,name:n,cards:[],seen:0,ans:null,res:0};P.push(p)}
-  p.name=n;
+  if(!p){if(P.length>=MAXP||(out[id]&&!m.x))return sync();delete out[id];p={id:id,name:n,col:0,pic:"",ph:"",cards:[],seen:0,ans:null,res:0,rdy:"",skip:-1};P.push(p)}
+  p.name=n;p.col=COLS[m.l|0]?m.l|0:0;if(!m.h){p.pic="";p.ph=""}
  }
  if(!p)return sync();
  p.seen=Date.now();
- var boss=chef()===p.id;
- if(m.c==="a"){if(phase==="guess"&&m.r===round&&!p.ans&&m.t>=0&&m.t<4&&m.a>=0&&m.a<4&&m.y>1900&&m.y<2100){p.ans={t:m.t|0,a:m.a|0,y:m.y|0,at:Date.now()};draw();sync();allIn(m.r)}else sync();return}
- if(boss){
-  if(m.c==="go"&&phase==="lobby")return nextRound();
-  if(m.c==="next"&&phase==="reveal")return nextRound();
-  if(m.c==="skip"&&phase==="guess")return nextRound(true);
-  if(m.c==="solve"&&phase==="guess")return reveal();
-  if(m.c==="again"&&phase==="end")return again();
-  if(m.c==="mix"&&phase==="lobby")return setMix(m.m);
+ if(m.c==="pic"&&okPic(m.f)){p.pic=m.f;p.ph=hash(m.f)}
+ if(m.c==="bye"){P=P.filter(function(x){return x!==p})}
+ if(m.c==="a"&&phase==="guess"&&m.r===round&&!p.ans&&m.t>=0&&m.t<4&&m.a>=0&&m.a<4&&m.y>1900&&m.y<2100){p.ans={t:m.t|0,a:m.a|0,y:m.y|0,at:Date.now()};allIn(round)}
+ if(m.c==="u"&&phase==="guess"&&m.r===round)p.ans=null;
+ if(m.c==="rdy"&&m.k===tok()&&(phase==="lobby"||phase==="reveal"||phase==="end")){p.rdy=m.v?tok():"";if(m.v)goOn()}
+ if(m.c==="skip"&&phase==="guess"&&m.r===round&&!paused){p.skip=m.v?round:-1;if(votes()>=need())return nextRound(true)}
+ if(phase==="lobby"&&chef()===id){
+  if(m.c==="go"&&allReady())return nextRound();
+  if(m.c==="mix")return setMix(m.m);
  }
  if(m.c!=="hi"||!was)draw();
  sync();
@@ -288,9 +355,11 @@ function stopAll(){clearInterval(timer);audio.pause();if(yt){try{yt.destroy()}ca
 function over(t,a,af,b,bf){$("otext").textContent=t;[["oa",a,af],["ob",b,bf]].forEach(function(x){show(x[0],!!x[1]);$(x[0]).textContent=x[1]||"";$(x[0]).onclick=x[2]||null});show("over",true);if(a)$("oa").focus()}
 function nextRound(skipped){
  if(!skipped&&P.some(function(p){return p.cards.length>=GOAL}))return finish();
- var my=++gen;stopAll();phase="load";P.forEach(function(p){p.ans=null;p.res=0});
- over("Die nächste Platte wird aufgelegt …");sync();
- prepare().then(function(t){
+ var my=++gen;stopAll();phase="load";paused=0;P.forEach(function(p){p.ans=null;p.res=0;p.skip=-1});
+ over("Ohren auf! 3");sync();
+ [2,1].forEach(function(n,i){setTimeout(function(){if(my===gen&&phase==="load")$("otext").textContent="Ohren auf! "+n},1000*(i+1))});
+ Promise.all([prepare(),new Promise(function(ok){setTimeout(ok,window.OW_FAST?300:3000)})]).then(function(x){
+  var t=x[0];
   if(my!==gen)return;
   cur=t;coming=null;opts=choices(t.i);winner=null;video=findVideo(t.i);
   audio.src=t.url;var begun=false;
@@ -306,28 +375,39 @@ function nextRound(skipped){
  }).catch(function(){if(my===gen)trouble()});
 }
 function trouble(){over("Apple liefert gerade keine Hörproben. Prüft die Internetverbindung.","Nochmal versuchen",function(){fails=0;nextRound(true)},"Zur Lobby",toLobby)}
-function toLobby(){paused=0;gen++;stopAll();show("over",false);phase="lobby";screen("lobby");draw();$("go").focus();sync()}
+function toLobby(){paused=0;gen++;P.forEach(function(p){p.rdy=""});stopAll();show("over",false);phase="lobby";screen("lobby");draw();$("go").focus();sync()}
 function tick(){
  left=Math.max(0,Math.ceil((endsAt-Date.now())/1000));$("clock").textContent=left;$("clock").className=left<=10?"late":"";$("timebar").style.width=Math.max(0,(endsAt-Date.now())/SECONDS/10)+"%";
  if(left<=0)reveal();
 }
 // Pause hält Uhr und Musik an, solange das Menü offen ist
-function menu(){
+function hold(title,stay,go,fn){
  if(phase!=="guess"&&phase!=="reveal")return;
  var g=phase==="guess",was=!audio.paused;
  if(g&&!paused){paused=Math.max(1000,endsAt-Date.now());clearInterval(timer)}
  audio.pause();if(yt&&yt.pauseVideo)yt.pauseVideo();sync();
- over("Pause","Weiterspielen",function(){
+ over(title,stay,function(){
   show("over",false);
   if(g&&phase==="guess"){endsAt=Date.now()+paused;paused=0;audio.play();tick();timer=setInterval(tick,250);$("solve").focus();allIn(round)}
   else{if(yt&&yt.playVideo)yt.playVideo();else if(was)audio.play();$("next").focus()}
   sync();
- },"Zur Lobby",toLobby);
+ },go,function(){paused=0;fn()});
+}
+function menu(){hold("Pause","Weiterspielen","Zur Lobby",toLobby)}
+// Am Fernseher geht es an den anderen vorbei nur mit Rückfrage
+function askSkip(){hold("Song für alle überspringen?","Weiterraten","Überspringen",function(){nextRound(true)})}
+function askSolve(){
+ if(phase!=="guess")return;var l=away(function(p){return p.ans});if(!l.length)return reveal();
+ hold("Es fehlen noch Tipps von: "+names(l),"Weiterraten","Jetzt auflösen",reveal);
+}
+function askNext(){
+ if(phase!=="reveal")return;var l=away(ready);if(!l.length)return nextRound();
+ over("Noch nicht bereit: "+names(l),"Auf alle warten",function(){show("over",false);$("next").focus()},"Trotzdem weiter",function(){nextRound()});
 }
 function score(a){var s=SONGS[cur.i];return{t:opts.t[a.t]===s.t?1:0,a:opts.a[a.a]===s.a?1:0,y:a.y,p:(opts.t[a.t]===s.t?10:0)+(opts.a[a.a]===s.a?10:0)+Math.max(0,10-Math.abs(a.y-s.y))}}
 function reveal(){
  if(phase!=="guess"||paused)return;
- var my=gen;clearInterval(timer);phase="reveal";
+ var my=gen;clearInterval(timer);phase="reveal";shownAt=Date.now();show("over",false);
  var s=SONGS[cur.i],tied=false;
  P.forEach(function(p){p.res=p.ans?score(p.ans):0});
  var l=P.filter(function(p){return p.res&&p.res.p>0}).sort(function(a,b){return b.res.p-a.res.p||a.ans.at-b.ans.at});
@@ -335,12 +415,12 @@ function reveal(){
  if(winner)winner.cards.push(cur.i);
  save();
  screen("reveal");$("year").textContent=s.y;$("rt").textContent=s.t;$("ra").textContent=s.a;$("rlink").removeAttribute("href");if(/^https:\/\//.test(cur.link))$("rlink").href=cur.link;
- $("won").textContent=winner?winner.name+" bekommt die Karte"+(tied?", weil schneller getippt":"")+". Das macht "+winner.cards.length+" von "+GOAL+".":"Diese Karte bekommt niemand.";
+ fill($("won"),(winner?[face(winner)]:[]).concat(el("span","",winner?winner.name+" bekommt die Karte"+(tied?", weil schneller getippt":"")+". Das macht "+winner.cards.length+" von "+GOAL+".":"Diese Karte bekommt niemand.")));
  fill($("rank"),P.slice().sort(function(a,b){return(b.res?b.res.p:-1)-(a.res?a.res.p:-1)||(a.ans?a.ans.at:0)-(b.ans?b.ans.at:0)}).map(function(p){
-  var d=el("div",p===winner?"win":"");d.appendChild(el("b","",p.name+" · "+p.cards.length));
+  var o=el("div",p===winner?"win":""),d=el("p");o.setAttribute("data-p",p.id);o.appendChild(face(p));o.appendChild(d);d.appendChild(el("b","",p.name+" · "+p.cards.length));
   d.appendChild(el("span","",p.res?(p.res.t?"✓":"✗")+" Titel  "+(p.res.a?"✓":"✗")+" Interpret":"Kein Tipp"));
-  d.appendChild(el("span","",p.res?p.res.y+(p.res.y===s.y?" genau!":" ("+Math.abs(p.res.y-s.y)+(Math.abs(p.res.y-s.y)===1?" Jahr":" Jahre")+" daneben)"):" "));return d}));
- $("next").textContent=winner&&winner.cards.length>=GOAL?"Zur Siegerehrung":"Nächster Song";$("next").focus();fit();
+  d.appendChild(el("span","",p.res?p.res.y+(p.res.y===s.y?" genau!":" ("+Math.abs(p.res.y-s.y)+" daneben)"):" "));return o}));
+ $("next").textContent=winner&&winner.cards.length>=GOAL?"Zur Siegerehrung":"Nächster Song";$("next").focus();draw();fit();
  var pic=$("pic");pic.textContent="";
  if(cur.art){var im=el("img");im.alt="Cover";im.src=cur.art;pic.appendChild(im)}
  sync();if(!winner||winner.cards.length<GOAL)prepare().catch(function(){});
@@ -360,19 +440,20 @@ function clip(id,my){
 }
 function finish(){
  gen++;stopAll();phase="end";var l=P.slice().sort(function(a,b){return b.cards.length-a.cards.length});
- show("over",false);screen("end");$("champ").textContent=l[0].name+" gewinnt!";fill($("fan"),l[0].cards.map(card));
- fill($("final"),l.map(function(p){var d=el("div");d.appendChild(el("span","",p.name));d.appendChild(el("span","",p.cards.length));return d}));
+ show("over",false);screen("end");$("champ").textContent=l[0].name+" gewinnt!";fill($("champf"),[face(l[0])]);fill($("fan"),l[0].cards.map(card));
+ fill($("final"),l.map(function(p){var d=el("div");d.appendChild(face(p));d.appendChild(el("span","",p.name));d.appendChild(el("span","",p.cards.length));return d}));
  store("ow_game",{at:0,p:[]});$("again").focus();fit();sync();
 }
-function wipe(){P.forEach(function(p){p.cards=[]});P=P.filter(here);round=0;store("ow_game",{at:0,p:[]})}
+function wipe(){P.forEach(function(p){p.cards=[]});P=P.filter(here);round=0;game=Math.random().toString(36).slice(2,8);store("ow_game",{at:0,p:[]})}
 function again(){wipe();toLobby()}
 
-$("host").onclick=host;$("play").onclick=function(){location.search="?c="};
-$("go").onclick=function(){nextRound()};$("next").onclick=function(){nextRound()};$("skip").onclick=function(){nextRound(true)};
-$("solve").onclick=reveal;$("pause").onclick=$("menu").onclick=menu;$("again").onclick=again;$("leave").onclick=function(){toStart()};
+$("host").onclick=host;$("play").onclick=function(){location.search="?c="};$("prof").onclick=function(){profile(function(){screen("start");$("prof").focus()})};
+$("go").onclick=function(){nextRound()};$("next").onclick=askNext;$("skip").onclick=askSkip;
+$("solve").onclick=askSolve;$("pause").onclick=$("menu").onclick=menu;$("again").onclick=again;$("leave").onclick=function(){toStart()};
 $("reset").onclick=function(){over("Wirklich alle Karten löschen?","Karten behalten",function(){show("over",false);$("go").focus()},"Karten löschen",function(){show("over",false);wipe();draw();sync();$("go").focus()})};
 $("sound").onclick=function(){audio.play();show("sound",false);endsAt=Date.now()+SECONDS*1000;$("solve").focus()};
-setInterval(function(){if(tv){draw();sync()}},5000);
+// Verschwindet ein Handy, darf es die anderen nicht aufhalten
+setInterval(function(){if(!tv)return;draw();sync();goOn();if(phase==="guess")allIn(round)},5000);
 
 // Fernbedienung
 var backAt=0;
@@ -403,34 +484,92 @@ document.addEventListener("keydown",function(e){
  if(best)best.focus();
 });
 
+// ---------- Profil (liegt nur auf diesem Gerät) ----------
+var me=store("ow_me")||{};
+function keep(){store("ow_me",me)}
+function fresh(){me={id:"",n:"",col:rnd(COLS.length),pic:"",st:null};newId()}
+function newId(){var r=window.crypto?crypto.getRandomValues(new Uint32Array(3)):[Math.random()*4e9,Math.random()*4e9,Math.random()*4e9];me.id=Array.prototype.map.call(r,function(x){return Math.floor(x).toString(36)}).join("")}
+if(!me.id||me.id.length<12)newId();if(me.col==null)me.col=rnd(COLS.length);if(!me.st)me.st={};
+function mine0(){return{name:me.n,col:me.col,pic:me.pic}}
+var picked=null;
+function takePic(cb){picked=cb;$("file").value="";$("file").click()}
+$("file").onchange=function(){
+ var f=$("file").files[0];if(!f)return;
+ var u=URL.createObjectURL(f),im=new Image();
+ im.onload=function(){
+  // Quadratisch zuschneiden und stark verkleinern, das Original verlässt das Handy nie
+  var c=document.createElement("canvas"),s=Math.min(im.naturalWidth,im.naturalHeight),q=.75,d;c.width=c.height=144;
+  c.getContext("2d").drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)*.35,s,s,0,0,144,144);
+  do{d=c.toDataURL("image/jpeg",q);q-=.12}while(d.length>14000&&q>.2);
+  URL.revokeObjectURL(u);if(okPic(d)){me.pic=d;keep();if(picked)picked()}
+ };
+ im.onerror=function(){URL.revokeObjectURL(u);window.console&&console.log("Bild nicht lesbar")};
+ im.src=u;
+};
+// Knopf mit Rückfrage: erst beim zweiten Tippen passiert etwas
+function twice(b,label,sure,fn){
+ var t=0;b.textContent=label;b.className="";
+ b.onclick=function(){if(Date.now()<t){t=0;b.textContent=label;b.className="";fn();return}t=Date.now()+5000;b.textContent=sure;b.className="on";setTimeout(function(){if(t&&Date.now()>=t){t=0;b.textContent=label;b.className=""}},5100)};
+}
+function profile(done,onWipe){
+ screen("profile");
+ function draw(){
+  fill($("oface"),[face(mine0())]);show("odel",!!me.pic);
+  fill($("cols"),COLS.map(function(c,i){var b=el("button",i===me.col?"on":"");b.type="button";b.style.background=c;b.setAttribute("aria-label","Farbe "+(i+1));b.onclick=function(){me.col=i;keep();draw()};return b}));
+  var s=me.st,pc=function(x){return s.r?Math.round((x||0)/s.r*100)+" %":"–"};
+  fill($("stats"),[["Spiele",s.g||0],["Siege",s.w||0],["Karten",s.k||0],["Titel richtig",pc(s.t)],["Interpret richtig",pc(s.a)],["Jahr genau",s.y||0]].map(function(x){var d=el("div");d.appendChild(el("b","",x[1]));d.appendChild(el("span","",x[0]));return d}));
+  fit();
+ }
+ $("oname").value=me.n||"";$("oname").oninput=function(){me.n=$("oname").value.replace(/\s+/g," ").trim().slice(0,12);keep();if(!me.pic)fill($("oface"),[face(mine0())])};
+ $("opic").onclick=function(){takePic(draw)};$("odel").onclick=function(){me.pic="";keep();draw()};
+ twice($("oreset"),"Statistik zurücksetzen","Wirklich alles auf null? Nochmal tippen",function(){me.st={l:me.st.l,e:me.st.e};keep();draw()});
+ twice($("owipe"),"Profil löschen","Foto, Name und Statistik löschen? Nochmal tippen",function(){if(onWipe)onWipe();fresh();me.st={};keep();if(onWipe)location.href=location.pathname;else{$("oname").value="";draw()}});
+ $("osave").onclick=function(){keep();done()};draw();scrollTo(0,0);
+}
+
 // ---------- Handy ----------
 function phone(c){
  isPhone=true;screen("phone");document.title="Mitspielen – Ohrwurm";
- var me=store("ow_me")||{};if(!me.id){me.id=Math.random().toString(36).slice(2,12);store("ow_me",me)}
- var ok=/^[AB][A-Z0-9]{5}$/.test(c),bus=null,st=null,seen=0,t0=Date.now(),pick={},pr=-1,sent=null,yr=1995,ends=0;
- $("pname").value=me.n||"";$("pcode").value=ok?c:"";
+ var ok=CODE.test(c),pid=hash(me.id),bx=null,opening=false,bus=null,st=null,seen=0,t0=Date.now(),pick={},pr=-1,sent=null,yr=1995,ends=0,was=false,picAt=0;
+ $("pname").value=me.n||"";$("pcode").value=ok?spaced(c):"";show("jcode",!ok);
+ function jf(){fill($("jface"),[face({name:$("pname").value||"?",col:me.col,pic:me.pic})])}jf();$("pname").oninput=function(){if(!me.pic)jf()};$("jpic").onclick=function(){takePic(jf)};
+ $("pme").onclick=function(){profile(function(){screen("phone");if(!me.n)me.n="Gast";send({c:"join",n:me.n,l:me.col,h:me.pic?1:0});draw()},function(){send({c:"bye"})})};
  function form(on){show("join",on);["phead","pmid"].forEach(function(i){show(i,!on)});if(on)["ask","pmix","pgo","pother","mine"].forEach(function(i){show(i,false)})}
  $("join").onsubmit=function(e){
-  e.preventDefault();var v=$("pcode").value.replace(/\s/g,"").toUpperCase(),n=$("pname").value.replace(/\s+/g," ").trim();
-  if(!/^[AB][A-Z0-9]{5}$/.test(v)){$("pcode").focus();return}if(!n){$("pname").focus();return}
-  me.n=n;me.c=v;store("ow_me",me);
+  e.preventDefault();var v=cleanCode($("pcode").value),n=$("pname").value.replace(/\s+/g," ").trim();
+  if(!CODE.test(v)){$("pcode").focus();return}if(!subtle){$("pcode").value="";return}if(!n){$("pname").focus();return}
+  me.n=n;me.c=v;keep();
   if(v!==c){location.search="?c="+v;return}
   document.activeElement.blur();awake();form(false);go();
  };
  document.addEventListener("click",function(){if(bus)awake()});
- function send(o){o.i=me.id;if(bus)bus.send(route(c,"tv"),o)}
- function mine(){return st&&st.pl.filter(function(p){return p[0]===me.id})[0]}
+ function send(o){o.i=me.id;if(bus&&bx)bus.send(bx.t+"tv",o)}
+ function join(x){send({c:"join",n:me.n,l:me.col,h:me.pic?1:0,x:x?1:0})}
+ function mine(){return st&&st.pl.filter(function(p){return p[0]===pid})[0]}
  function go(){
   draw();open();
   setInterval(function(){
-   if(!document.hidden){if(!mine())send({c:"join",n:me.n});else if(sent&&st.p==="guess"&&st.r===sent.r&&!mine()[3])send(sent)}
+   if(!document.hidden){var w=mine();if(w){was=true;if(me.pic&&w[7]!==hash(me.pic)&&Date.now()-picAt>3000){picAt=Date.now();send({c:"pic",f:me.pic})}}else if(!was&&st)join();
+    if(!w){}else if(sent&&st.p==="guess"&&st.r===sent.r&&!mine()[3])send(sent)}
    clockP();
   },1000);
   setInterval(function(){if(!document.hidden)send({c:"hi"});draw()},8000);
   document.addEventListener("visibilitychange",function(){if(!document.hidden){awake();if(Date.now()-seen>20000)open();else send({c:"hi"})}});
  }
- function open(){if(bus)bus.close();bus=connect(BROKERS["AB".indexOf(c.charAt(0))],route(c,"alle"),function(){send({c:"join",n:me.n})},function(m){if(!m.pl)return;st=m;seen=Date.now();if(m.e!=null)ends=Date.now()+m.e*1000;draw()},function(){setTimeout(open,1500)})}
- function clockP(){if(st&&st.p==="guess"&&!$("ask").hidden)label()}
+ function open(){
+  if(opening)return;opening=true;if(bus)bus.close();
+  vault(c).then(function(v){
+   opening=false;bx=v;
+   bus=connect(BROKERS["AB".indexOf(c.charAt(0))],v.k,v.t+"alle",function(){join(!was)},function(m){if(!m.pl)return;st=m;seen=Date.now();if(m.e!=null)ends=Date.now()+m.e*1000;count();draw()},function(){setTimeout(open,1500)});
+  });
+ }
+ // Statistik: jede Runde und jedes Spiel zählt genau einmal, auch nach dem Neuladen
+ function count(){
+  var m=mine();if(!m)return;var s=me.st;
+  if(st.p==="reveal"&&s.l!==st.q+":"+st.r){s.l=st.q+":"+st.r;var r=m[5];if(r){s.r=(s.r||0)+1;s.t=(s.t||0)+r.t;s.a=(s.a||0)+r.a;if(r.y===SONGS[st.s].y)s.y=(s.y||0)+1}if(st.w===pid)s.k=(s.k||0)+1;keep()}
+  if(st.p==="end"&&s.e!==st.q){s.e=st.q;s.g=(s.g||0)+1;var b=Math.max.apply(null,st.pl.map(function(x){return x[2].length}));if(m[2].length===b)s.w=(s.w||0)+1;keep()}
+ }
+ function clockP(){if(st&&st.p==="guess"&&!$("ask").hidden&&!$("phone").hidden)label()}
  function label(){
   var need=pick.t==null?"Titel wählen":pick.a==null?"Interpret wählen":!pick.y?"Jahr einstellen":"";
   $("send").disabled=!!need;$("send").textContent=(need||"Tipp abgeben")+(st&&st.z?" · Pause":" · "+Math.max(0,Math.round((ends-Date.now())/1000))+" s");
@@ -440,28 +579,38 @@ function phone(c){
  $("yr").oninput=function(){year(Number($("yr").value),1)};$("ym").onclick=function(){year(yr-1,1)};$("yp").onclick=function(){year(yr+1,1)};
  $("send").onclick=function(){sent={c:"a",r:st.r,t:pick.t,a:pick.a,y:yr};send(sent);if(navigator.vibrate)navigator.vibrate(20);draw()};
  function draw(){
-  var on=st&&Date.now()-seen<25000,m=mine(),lost=!on&&(seen||Date.now()-t0>12000),p=on?st.p:"",boss=on&&st.c===me.id,n=m?m[2].length:0;
-  $("pstat").className=lost?"bad":"";$("pstat").textContent=on&&m?m[1]:lost?"Nicht verbunden":"Verbinde …";
+  if($("phone").hidden||!$("join").hidden)return;
+  var on=st&&Date.now()-seen<25000,m=mine(),lost=!on&&(seen||Date.now()-t0>12000),p=on?st.p:"",boss=on&&st.c===pid,n=m?m[2].length:0,key=on?st.p+":"+st.r:"";
+  fill($("pface"),[face(mine0())]);
+  $("pstat").className=lost?"bad":"";$("pstat").textContent=lost?"Nicht verbunden":on&&m?m[1]:"Verbinde …";
   $("pcount").textContent=on&&m?n+" von "+st.g+" Karten":"";
   var asking=p==="guess"&&m&&!m[3]&&!(sent&&sent.r===st.r);
-  if(p==="guess"&&pr!==st.r){pr=st.r;pick={};four($("ot"),st.o.t,"t");four($("oa4"),st.o.a,"a");year(1995);scrollTo(0,0);if(navigator.vibrate)navigator.vibrate(30)}
+  if(p==="guess"&&pr!==key){pr=key;pick={};sent=null;asking=m&&!m[3];four($("ot"),st.o.t,"t");four($("oa4"),st.o.a,"a");year(1995);scrollTo(0,0);if(navigator.vibrate)navigator.vibrate(30)}
   show("ask",!!asking);show("pmid",!asking);if(asking)label();
-  var big="",sub="",btn="",cmd="",btn2="",cmd2="";
-  var w=on&&st.w&&st.pl.filter(function(x){return x[0]===st.w})[0];
-  if(!on){big=lost?"Der Fernseher antwortet nicht":"Einen Moment …";sub=lost?"Läuft dort die Runde mit dem Code "+c+"? Sobald ja, geht es von selbst weiter.":""}
-  else if(!m){big=st.pl.length>=10?"Die Runde ist voll":"Du wirst angemeldet …"}
-  else if(p==="lobby"){var f=st.pl.filter(function(x){return x[0]===st.c})[0];big="Du bist dabei!";sub=boss?"Du darfst starten, sobald alle da sind. Mitspieler: "+st.pl.length:"Gleich geht es los."+(f?" "+f[1]+" oder der Fernseher startet.":"");btn=boss?(st.pl.some(function(x){return x[2].length})?"Weiterspielen":"Spiel starten"):"";cmd="go"}
-  else if(p==="load"){big="Ohren auf!";sub="Der nächste Song kommt gleich."}
-  else if(p==="guess"){big="Tipp ist drin";sub="Es fehlen noch: "+(st.pl.filter(function(x){return!x[3]&&x[4]&&x[0]!==me.id}).map(function(x){return x[1]}).join(", ")||"niemand");btn2=boss?"Jetzt auflösen":"";cmd2="solve"}
-  else if(p==="reveal"){
-   var s=SONGS[st.s],r=m[5];big=st.w===me.id?"Die Karte gehört dir!":w?w[1]+" bekommt die Karte":"Keiner bekommt die Karte";
-   sub=s.a+": "+s.t+", "+s.y+". "+(r?"Du: Titel "+(r.t?"richtig":"falsch")+", Interpret "+(r.a?"richtig":"falsch")+", "+(r.y===s.y?"Jahr genau getroffen!":Math.abs(r.y-s.y)+(Math.abs(r.y-s.y)===1?" Jahr":" Jahre")+" daneben."):"Du hast nicht getippt.");
-   btn=boss?(w&&w[2].length>=st.g?"Zur Siegerehrung":"Nächster Song"):"";cmd="next";
+  var big="",sub="",btn="",act=null,dis=false,btn2="",act2=null;
+  var w=on&&st.w&&st.pl.filter(function(x){return x[0]===st.w})[0],there=on?st.pl.filter(function(x){return x[4]}):[],miss=there.filter(function(x){return!x[6]}).map(function(x){return x[0]===pid?"du":x[1]}),rdy=m&&m[6];
+  function toggle(){send({c:"rdy",k:key,v:rdy?0:1})}
+  var waits=miss.length?"Es fehlt noch: "+miss.join(", ")+".":"Alle sind bereit.";
+  if(!on){big=lost?"Der Fernseher antwortet nicht":"Einen Moment …";sub=lost?"Läuft dort noch die Runde? Sobald ja, geht es von selbst weiter. Sonst den neuen QR-Code scannen.":""}
+  else if(!m){if(was){big="Du bist nicht mehr in der Runde";btn="Wieder mitspielen";act=function(){was=false;join(1)}}else big=st.pl.length>=10?"Die Runde ist voll":"Du wirst angemeldet …"}
+  else if(p==="lobby"){
+   big=rdy?"Du bist bereit":"Bereit?";sub=waits+(boss?" Du startest, sobald alle bereit sind.":"");
+   btn=rdy?(boss&&!miss.length?(st.pl.some(function(x){return x[2].length})?"Weiterspielen":"Spiel starten"):"Warte auf die anderen …"):"Ich bin bereit";
+   act=rdy?(boss&&!miss.length?function(){send({c:"go"})}:null):toggle;if(rdy){btn2="Doch noch nicht";act2=toggle}
   }
-  else if(p==="end"){var b=st.pl.slice().sort(function(a,z){return z[2].length-a[2].length})[0];big=b[0]===me.id?"Du hast gewonnen!":b[1]+" hat gewonnen!";btn=boss?"Neue Runde":"";cmd="again"}
+  else if(p==="load"){big="Ohren auf!";sub="Der nächste Song kommt gleich."}
+  else if(p==="guess"){big="Tipp ist drin";sub="Es fehlen noch: "+(there.filter(function(x){return!x[3]&&x[0]!==pid}).map(function(x){return x[1]}).join(", ")||"niemand");if(!asking)btn2="Tipp ändern";act2=function(){send({c:"u",r:st.r});sent=null;m[3]=0;draw()}}
+  else if(p==="reveal"){
+   var s=SONGS[st.s],r=m[5];big=st.w===pid?"Die Karte gehört dir!":w?w[1]+" bekommt die Karte":"Keiner bekommt die Karte";
+   sub=s.a+": "+s.t+", "+s.y+". "+(r?"Du: Titel "+(r.t?"richtig":"falsch")+", Interpret "+(r.a?"richtig":"falsch")+", "+(r.y===s.y?"Jahr genau getroffen!":Math.abs(r.y-s.y)+(Math.abs(r.y-s.y)===1?" Jahr":" Jahre")+" daneben."):"Du hast nicht getippt.");
+   btn=rdy?"Warte auf: "+(miss.join(", ")||"den Fernseher"):w&&w[2].length>=st.g?"Bereit für die Siegerehrung":"Bereit für den nächsten Song";act=rdy?null:toggle;
+  }
+  else if(p==="end"){var b=st.pl.slice().sort(function(a,z){return z[2].length-a[2].length})[0];big=b[0]===pid?"Du hast gewonnen!":b[1]+" hat gewonnen!";sub=waits;btn=rdy?"Warte auf die anderen …":"Bereit für eine neue Runde";act=rdy?null:toggle}
   $("pbig").textContent=big;$("psub").textContent=sub;
-  var lk=p==="reveal"&&st.u;show("plink",!!lk);if(lk)$("plink").firstChild.href=/^https:\/\//.test(st.u)?st.u:"#";
-  [["pgo",btn,cmd],["pother",btn2,cmd2]].forEach(function(x){show(x[0],!!x[1]);$(x[0]).textContent=x[1];$(x[0]).onclick=function(){send({c:x[2]});$(x[0]).disabled=true;setTimeout(function(){$(x[0]).disabled=false},1200)}});
+  var lk=p==="reveal";show("plink",lk);if(lk){show("lap",!!st.u);if(/^https:\/\//.test(st.u))$("lap").href=st.u;$("lsp").href="https://open.spotify.com/search/"+encodeURIComponent(first(SONGS[st.s].a)+" "+SONGS[st.s].t)}
+  [["pgo",btn,act],["pother",btn2,act2]].forEach(function(x){show(x[0],!!x[1]);$(x[0]).textContent=x[1];$(x[0]).disabled=!x[2];$(x[0]).onclick=function(){if(!x[2])return;x[2]();$(x[0]).disabled=true;setTimeout(draw,1500)}});
+  var v=p==="guess"&&m&&st.k?st.k.indexOf(pid)>=0:false;show("votes",p==="guess"&&!!m);
+  if(p==="guess"&&st.k){$("votes").textContent=(v?"Doch weiterraten":"Song überspringen")+" ("+st.k.length+" von "+st.n+" nötig)";$("votes").onclick=function(){send({c:"skip",r:st.r,v:v?0:1})}}
   show("pmix",boss&&p==="lobby");if(boss&&p==="lobby")mixes($("pm"),function(v){send({c:"mix",m:v});st.m=v;draw()},st.m);if(boss&&p==="lobby")$("pcnt").textContent=songsFor(st.m).length+" Songs";
   show("mine",!!(n&&!asking));if(n&&!asking){$("mine").firstElementChild.textContent="Deine Karten";fill($("mine").lastElementChild,m[2].slice().sort(function(a,z){return SONGS[a].y-SONGS[z].y}).map(card))}
   fit();
@@ -471,9 +620,9 @@ function phone(c){
 
 // ---------- Start ----------
 var isLocal=!/^https?:$/.test(location.protocol)||window.origin==="null",q=/[?&]c=([^&]*)/.exec(location.search);
-if(q&&!isLocal)phone(decodeURIComponent(q[1]).toUpperCase());
+if(q&&!isLocal)phone(cleanCode(decodeURIComponent(q[1])));
 else{
- if(isLocal){$("msg").textContent="Bitte über die Webadresse öffnen, als Datei funktioniert das Spiel nicht.";show("host",false);show("play",false)}
+ if(isLocal){$("msg").textContent="Bitte über die Webadresse öffnen, als Datei funktioniert das Spiel nicht.";show("host",false);show("play",false);show("prof",false)}
  else{$("host").focus();if(window.history&&history.pushState){history.pushState({k:1},"");window.addEventListener("popstate",function(){if(!tv){history.back();return}history.pushState({k:1},"");back()})}}
 }
 })();
