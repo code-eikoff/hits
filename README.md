@@ -1,6 +1,6 @@
 # Ohrwurm
 
-Musikquiz für den Fernseher. Ein Song läuft, alle raten am eigenen Handy Titel, Interpret und Jahr. Wer am nächsten dran ist, bekommt die Karte. Wer zuerst zehn Karten hat, gewinnt.
+Musikquiz für den Fernseher. Ein Song läuft, alle raten am eigenen Handy Titel, Interpret und Jahr. Wer am nächsten dran ist, bekommt die Karte.
 
 App: https://code-eikoff.github.io/hits/
 
@@ -10,11 +10,20 @@ Settings → Pages → Source „Deploy from a branch“ → Branch „main“ �
 
 ## Regeln
 
-- 45 Sekunden Zeit, die Hörprobe läuft in Schleife.
-- Titel richtig: 10 Punkte. Interpret richtig: 10 Punkte. Jahr genau: 10 Punkte, je Jahr daneben einer weniger.
+- Titel richtig: 10 Punkte. Interpret richtig: 10 Punkte. Jahr genau: 10 Punkte, im Standard je Jahr daneben einer weniger.
 - Die meisten Punkte bekommen die Karte. Bei Gleichstand gewinnt der schnellere Tipp.
-- Weiter geht es erst, wenn alle verbundenen Handys „Bereit“ gedrückt haben. Wer länger als 30 Sekunden weg ist, zählt nicht mit.
-- Überspringen braucht die Mehrheit. Am Fernseher geht beides auch allein, aber nur nach einer Rückfrage.
+- Das Spiel startet erst, wenn alle verbundenen Handys „Bereit“ gedrückt haben.
+
+## Einstellungen
+
+In der Lobby über „Einstellungen“, am Fernseher oder am Handy des Spielleiters (das erste verbundene Handy). In Klammern der Standard:
+
+- Ratezeit (45 s), Karten zum Sieg (10), Antworten zur Auswahl (4)
+- Punkte fürs Jahr (bis 9 daneben), Countdown vor dem Song (aus)
+- Weiter nach der Auflösung (alle bereit), Überspringen (Mehrheit), Tipp ändern (erlaubt)
+- Musikvideo zur Auflösung (an), Handy gilt als weg nach (30 s)
+
+Neue Einstellungen kommen in `app.js` in die Liste `SETS`. Der Fernseher merkt sich die Auswahl.
 
 ## Datenschutz
 
