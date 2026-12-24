@@ -107,6 +107,15 @@ section{min-height:var(--h)}
 #rank div{display:flex;align-items:center;border:.2rem solid transparent}#rank div.ready{border-color:var(--sun)}#rank .face{margin-right:.6rem;width:2.8rem;height:2.8rem}#rank p{min-width:0;flex:1}
 #champf .face{width:9rem;height:9rem;font-size:4.5rem;margin:0 auto}.tall #champf .face{width:7rem;height:7rem}
 #final div{align-items:center}#final .face{margin-right:.7rem}#final span:nth-child(2){flex:1;text-align:left}
+/* Einstellungen */
+#settings{max-width:66rem;margin:0 auto;padding:1.4rem 2rem;display:flex;flex-direction:column;justify-content:center}
+#settings h1{font-size:2.6rem;color:var(--sun);margin-bottom:.7rem}
+.srow{display:grid;grid-template-columns:18rem minmax(0,1fr);align-items:center;border-top:.1rem solid var(--deep);padding:.35rem 0}
+.srow b{font-size:1.2rem;line-height:1.2}.srow .mix{margin:0}.srow .mix button{margin:.2rem .5rem .2rem 0;font-size:1.1rem}
+.sbtn{margin-top:.9rem;display:flex;flex-wrap:wrap}.sbtn button{margin:0 .7rem .3rem 0;font-size:1.2rem}
+.tall .srow,.ph .srow{grid-template-columns:minmax(0,1fr)}.tall #settings,#settings.ph{padding:1rem 1.2rem}.tall #settings h1,#settings.ph h1{font-size:2rem;padding-right:3.2rem}
+#settings.ph .srow{padding:.6rem 0}#settings.ph .mix button{min-height:2.8rem}.ph .sbtn{position:sticky;bottom:0;background:var(--bg);padding:.6rem 0;margin:0}.ph .sbtn button{flex:1;margin:0 .3rem 0 0;font-size:1.05rem;padding:.4rem}
+#popts{width:100%}
 /* Profil */
 #profile{max-width:32rem;margin:0 auto;padding:1rem 1.2rem 1.4rem;display:flex;flex-direction:column}
 #profile h1,#profile h2{color:var(--sun)}#profile h1{font-size:2rem;padding-right:3.2rem}#profile h2{font-size:1.2rem;margin:1rem 0 .4rem}
@@ -163,7 +172,8 @@ section{min-height:var(--h)}
   <p class="soft" id="hint"></p>
   <div class="pickh"><span>Musik (mehrere möglich)</span><span class="soft" id="cnt"></span></div>
   <div class="mix" id="mix"></div>
-  <div class="go"><button class="main" id="go">Spiel starten</button><button id="reset">Karten löschen</button><button id="leave">Zurück</button></div>
+  <p class="soft" id="rules"></p>
+  <div class="go"><button class="main" id="go">Spiel starten</button><button id="opts">Einstellungen</button><button id="reset">Karten löschen</button><button id="leave">Zurück</button></div>
  </div>
 </section>
 
@@ -182,7 +192,7 @@ section{min-height:var(--h)}
 </section>
 
 <section id="end" hidden><div class="in"><div id="champf"></div>
- <p class="soft">Zehn Karten sind voll</p><h1 id="champ"></h1><div class="fan" id="fan"></div><div id="final"></div>
+ <p class="soft" id="full"></p><h1 id="champ"></h1><div class="fan" id="fan"></div><div id="final"></div>
  <div><button class="main" id="again">Neue Runde</button></div>
 </div></section>
 
@@ -207,8 +217,15 @@ section{min-height:var(--h)}
  </div>
  <div id="pmid"><h1 id="pbig"></h1><p id="psub"></p><p id="plink" hidden style="margin-top:.6rem">Song öffnen: <a id="lap" target="_blank" rel="noopener" style="color:#fff">Apple Music</a> · <a id="lsp" target="_blank" rel="noopener" style="color:#fff">Spotify-Suche</a></p></div>
  <div id="pmix" hidden><div class="pickh"><span>Musik (mehrere möglich)</span><span class="soft" id="pcnt"></span></div><div class="mix" id="pm"></div></div>
+ <button id="popts" hidden>Einstellungen</button>
  <button class="main" id="pgo" hidden></button><button id="pother" hidden></button><button id="votes" hidden></button>
  <div id="mine" hidden><h2></h2><div></div></div>
+</section>
+
+<section id="settings" hidden>
+ <h1>Einstellungen</h1>
+ <div id="setl"></div>
+ <div class="sbtn"><button class="main" id="sok">Fertig</button><button id="sdef">Alles auf Standard</button></div>
 </section>
 
 <section id="profile" hidden>
@@ -224,7 +241,7 @@ section{min-height:var(--h)}
 
 <button id="fs" aria-label="Vollbild" title="Vollbild" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 
-<script src="songs.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="songs.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
