@@ -14,6 +14,12 @@ Settings → Pages → Source „Deploy from a branch“ → Branch „main“ �
 - Die meisten Punkte bekommen die Karte. Bei Gleichstand gewinnt der schnellere Tipp.
 - Das Spiel startet erst, wenn alle verbundenen Handys „Bereit“ gedrückt haben.
 
+## Themen
+
+Über 2.100 Songs in 34 Themen, wählbar in der Lobby am Fernseher oder am Handy des Spielleiters. Innerhalb von Musikrichtung und Besonderes kommt alles Gewählte dazu, Jahrzehnt und Sprache grenzen ein: „80er + Rock“ spielt nur Rock aus den 80ern. Weihnachten und Ü18 kommen nur vor, wenn sie gewählt sind.
+
+Neue Themen kommen in `app.js` in die Liste `THEMES`.
+
 ## Einstellungen
 
 In der Lobby über „Einstellungen“, am Fernseher oder am Handy des Spielleiters (das erste verbundene Handy). In Klammern der Standard:
@@ -33,7 +39,7 @@ Neue Einstellungen kommen in `app.js` in die Liste `SETS`. Der Fernseher merkt s
 
 ## Dateien
 
-- `songs.js`: Songliste. Neue Songs als Zeile `Jahr|Interpret|Titel|Merkmale` ganz unten ergänzen, die Merkmale stehen oben in der Datei.
+- `songs.js`, `songs2.js`: Songliste. Neue Songs als Zeile `Jahr|Interpret|Titel|Merkmale` ganz unten in `songs2.js` ergänzen, die Merkmale stehen oben in `songs.js`.
 - `app.js`, `index.html`: Fernseher und Handy
 
 Hörproben kommen von der iTunes Search API. Das Musikvideo zur Auflösung sucht `video.php` auf dem eigenen Webspace, der YouTube-Schlüssel steht nie in diesem Repo.
