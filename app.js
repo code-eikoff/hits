@@ -229,7 +229,7 @@ function send(){
  if(!link||!box)return;
  var o={p:phase,r:round,q:game,g:S.goal,f:S,c:chef(),m:mix,pl:P.map(function(p){return[p.id,p.name,p.cards,p.ans?1:0,here(p)?1:0,p.res||0,ready(p)?1:0,p.ph||""]})};
  if(phase==="guess"){o.o=opts;if(S.sec)o.e=Math.max(0,Math.round((paused||endsAt-Date.now())/1000));o.k=P.filter(function(p){return p.skip===round}).map(function(p){return p.id});o.n=need();if(paused)o.z=1}
- if(phase==="reveal"){o.n=half();o.s=cur.i;o.w=winner?winner.id:"";o.u=/^https:\/\//.test(cur.link)?cur.link:""}
+ if(phase==="reveal"){o.n=half();o.o=opts;o.s=cur.i;o.w=winner?winner.id:"";o.u=/^https:\/\//.test(cur.link)?cur.link:""}
  link.send(box.t+"alle",o);
 }
 function save(){store("ow_game",{at:Date.now(),mix:mix,q:game,p:P.map(function(p){return{id:p.id,name:p.name,col:p.col,pic:p.pic,ph:p.ph,cards:p.cards}})})}
@@ -452,7 +452,19 @@ function askNext(){
 }
 function score(a){
  var s=SONGS[cur.i],t=opts.t[a.t]===s.t?1:0,i=opts.a[a.a]===s.a?1:0,d=Math.abs(a.y-s.y);
- return{t:t,a:i,y:a.y,p:t*10+i*10+(S.tol?Math.max(0,10-d*10/S.tol):d?0:10)};
+ return{t:t,a:i,y:a.y,p:t*10+i*10+(S.tol?Math.max(0,10-d*10/S.tol):d?0:10),i:a.t,j:a.a};
+}
+// Tafel: jede Antwort mit den Gesichtern derer, die sie gewählt haben
+function who(p){var w=el("div","who");w.title=p.name;w.appendChild(face(p));w.appendChild(el("span","",p.name));return w}
+function picks(l){var d=el("div","picks");l.forEach(function(p){d.appendChild(who(p))});return d}
+function board(s,l){
+ $("board").className=l.length>5?"many":"";
+ [["bt","t",s.t],["ba","a",s.a]].forEach(function(c){fill($(c[0]),opts[c[1]].map(function(t,i){
+  var w=l.filter(function(p){return p.ans[c[1]]===i}),yes=t===c[2],o=el("div","opt"+(yes?" yes":w.length?"":" no"));
+  o.appendChild(el("b","",(yes?"✓ ":"")+t));if(w.length)o.appendChild(picks(w));return o}))});
+ // Jahre der Reihe nach, das richtige ist hervorgehoben
+ var ys=l.map(function(p){return p.ans.y}).concat(s.y).filter(function(y,i,a){return a.indexOf(y)===i}).sort();
+ fill($("years"),ys.map(function(y){var c=el("div","yr"+(y===s.y?" yes":""));c.appendChild(el("b","",y));c.appendChild(picks(l.filter(function(p){return p.ans.y===y})));return c}));
 }
 function reveal(){
  if(phase!=="guess"||paused)return;
@@ -465,10 +477,10 @@ function reveal(){
  save();
  screen("reveal");$("year").textContent=s.y;$("rt").textContent=s.t;$("ra").textContent=s.a;$("rlink").removeAttribute("href");if(/^https:\/\//.test(cur.link))$("rlink").href=cur.link;
  fill($("won"),(winner?[face(winner)]:[]).concat(el("span","",winner?winner.name+" bekommt die Karte"+(tied?", weil schneller getippt":"")+". Das macht "+winner.cards.length+" von "+S.goal+".":"Diese Karte bekommt niemand.")));
+ board(s,P.filter(function(p){return p.ans}));
  fill($("rank"),P.slice().sort(function(a,b){return(b.res?b.res.p:-1)-(a.res?a.res.p:-1)||(a.ans?a.ans.at:0)-(b.ans?b.ans.at:0)}).map(function(p){
-  var o=el("div",p===winner?"win":""),d=el("p");o.setAttribute("data-p",p.id);o.appendChild(face(p));o.appendChild(d);d.appendChild(el("b","",p.name+" · "+p.cards.length));
-  d.appendChild(el("span","",p.res?(p.res.t?"✓":"✗")+" Titel  "+(p.res.a?"✓":"✗")+" Interpret":"Kein Tipp"));
-  d.appendChild(el("span","",p.res?p.res.y+(p.res.y===s.y?" genau!":" ("+Math.abs(p.res.y-s.y)+" daneben)"):" "));return o}));
+  var o=el("div",p===winner?"win":""),d=el("p");o.setAttribute("data-p",p.id);o.appendChild(face(p));o.appendChild(d);d.appendChild(el("b","",p.name));
+  var z=el("span","",p.res?"+"+p.res.p+" ":"– "),k=el("i","ck",p.cards.length);k.title=p.cards.length===1?"Karte":"Karten";z.appendChild(k);d.appendChild(z);return o}));
  $("next").textContent=winner&&winner.cards.length>=S.goal?"Zur Siegerehrung":"Nächster Song";$("next").focus();draw();fit();
  var pic=$("pic");pic.textContent="";
  if(cur.art){var im=el("img");im.alt="Cover";im.src=cur.art;pic.appendChild(im)}
@@ -674,12 +686,14 @@ function phone(c){
   else if(p==="guess"){big="Tipp ist drin";sub="Es fehlen noch: "+(there.filter(function(x){return!x[3]&&x[0]!==pid}).map(function(x){return x[1]}).join(", ")||"niemand");if(!asking&&st.f.edit)btn2="Tipp ändern";act2=function(){send({c:"u",r:st.r});sent=null;m[3]=0;draw()}}
   else if(p==="reveal"){
    var s=SONGS[st.s],r=m[5];big=st.w===pid?"Die Karte gehört dir!":w?w[1]+" bekommt die Karte":"Keiner bekommt die Karte";
-   sub=s.a+": "+s.t+", "+s.y+". "+(r?"Du: Titel "+(r.t?"richtig":"falsch")+", Interpret "+(r.a?"richtig":"falsch")+", "+(r.y===s.y?"Jahr genau getroffen!":Math.abs(r.y-s.y)+(Math.abs(r.y-s.y)===1?" Jahr":" Jahre")+" daneben."):"Du hast nicht getippt.");
+   sub=r?"":"Du hast nicht getippt. Richtig war: "+s.t+" von "+s.a+", "+s.y+".";
+   if(r)fill($("pres"),[["Titel",r.t,s.t,st.o.t[r.i],r.t*10],["Interpret",r.a,s.a,st.o.a[r.j],r.a*10],["Jahr",r.y===s.y,s.y,r.y,r.p-r.t*10-r.a*10]].map(function(x){
+    var d=el("div",x[1]?"ok":""),t=el("p");d.appendChild(el("i","",x[1]?"✓":"✗"));t.appendChild(el("b","",x[2]));t.appendChild(el("span","",x[1]?x[0]:x[0]+", dein Tipp: "+x[3]));d.appendChild(t);d.appendChild(el("em","","+"+x[4]));return d}));
    btn=rdy?(st.f.go==="half"?"Bereit ("+(there.length-miss.length)+" von "+st.n+" nötig)":"Warte auf: "+(miss.join(", ")||"den Fernseher")):w&&w[2].length>=st.g?"Bereit für die Siegerehrung":"Bereit für den nächsten Song";act=rdy?null:toggle;
   }
   else if(p==="end"){var b=st.pl.slice().sort(function(a,z){return z[2].length-a[2].length})[0];big=b[0]===pid?"Du hast gewonnen!":b[1]+" hat gewonnen!";sub=waits;btn=rdy?"Warte auf die anderen …":"Bereit für eine neue Runde";act=rdy?null:toggle}
   $("pbig").textContent=big;$("psub").textContent=sub;
-  var lk=p==="reveal";show("plink",lk);if(lk){show("lap",!!st.u);if(/^https:\/\//.test(st.u))$("lap").href=st.u;$("lsp").href="https://open.spotify.com/search/"+encodeURIComponent(first(SONGS[st.s].a)+" "+SONGS[st.s].t)}
+  var lk=p==="reveal";show("plink",lk);show("pres",!!(lk&&m&&m[5]));if(lk){show("lap",!!st.u);if(/^https:\/\//.test(st.u))$("lap").href=st.u;$("lsp").href="https://open.spotify.com/search/"+encodeURIComponent(first(SONGS[st.s].a)+" "+SONGS[st.s].t)}
   [["pgo",btn,act],["pother",btn2,act2]].forEach(function(x){show(x[0],!!x[1]);$(x[0]).textContent=x[1];$(x[0]).disabled=!x[2];$(x[0]).onclick=function(){if(!x[2])return;x[2]();$(x[0]).disabled=true;setTimeout(function(){draw(true)},1200)}});
   var v=p==="guess"&&m&&st.k?st.k.indexOf(pid)>=0:false;show("votes",p==="guess"&&!!m&&st.n>0);
   if(p==="guess"&&st.k){$("votes").textContent=(v?"Doch weiterraten":"Song überspringen")+" ("+st.k.length+" von "+st.n+" nötig)";$("votes").onclick=function(){send({c:"skip",r:st.r,v:v?0:1})}}
