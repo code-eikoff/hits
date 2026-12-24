@@ -49,7 +49,7 @@ section{min-height:var(--h)}
 #lobby h1{font-size:3.2rem;color:var(--sun);margin-bottom:.4rem}#lobby p{font-size:1.15rem}
 #lobby #code{font-weight:900;font-size:2.4rem;line-height:1.3;letter-spacing:.12em}
 #who{display:flex;flex-wrap:wrap;margin:.7rem 0 .2rem;min-height:3rem}
-.chip{display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:2rem;padding:.3rem 1rem;margin:0 .5rem .5rem 0;font-weight:900;font-size:1.25rem;white-space:nowrap}
+.chip{display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:2rem;margin:0 .5rem .5rem 0;font-weight:900;font-size:1.25rem;white-space:nowrap}
 .chip small{font-weight:700;margin-left:.6rem;font-size:1.05rem;opacity:.8}.chip.off{opacity:.45}
 .pickh{display:flex;align-items:baseline;justify-content:space-between;margin-top:.7rem;font-weight:700}
 .mix{display:flex;flex-wrap:wrap;margin:.5rem 0 .6rem}.mix button{margin:0 .5rem .5rem 0;padding:.3rem .9rem;min-height:2.6rem;white-space:nowrap}
@@ -84,11 +84,11 @@ section{min-height:var(--h)}
 #rank{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-gap:.6rem;padding:0 2.5rem 1rem}
 #rank div{background:var(--deep);border-radius:.6rem;padding:.45rem .8rem;line-height:1.3}
 #rank .win{background:#fff;color:var(--ink)}
-#rank b{display:block;font-size:1.35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rank span{display:block;font-size:1.05rem}
+#rank b{display:block;font-size:1.35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rank p span{display:block;font-size:1.05rem}
 #rlink{color:var(--soft)}
 .tall #reveal .up{grid-template-columns:minmax(0,1fr);grid-gap:.9rem;padding:4rem 1.2rem .8rem;align-content:center}.tall #pic{width:100%;height:12.6rem}
 .tall #year{font-size:4.2rem}.tall #rt{font-size:1.6rem;margin-top:.2rem}.tall #ra{font-size:1.25rem}.tall #won{font-size:1.15rem;margin-top:.7rem}
-.tall #rank{grid-template-columns:1fr 1fr;padding:0 1.2rem .8rem;grid-gap:.5rem}.tall #rank b{font-size:1.1rem}.tall #rank span{font-size:.9rem}.tall #reveal .low>:first-child{text-align:center}
+.tall #rank{grid-template-columns:1fr 1fr;padding:0 1.2rem .8rem;grid-gap:.5rem}.tall #rank b{font-size:1.1rem}.tall #rank p span{font-size:.9rem}.tall #reveal .low>:first-child{text-align:center}
 /* Ende */
 #end{display:flex;padding:1.5rem}#end .in{margin:auto;text-align:center;max-width:62rem}
 #end h1{font-size:4.6rem;color:var(--sun);margin:.6rem 0}.tall #end h1{font-size:3rem}
@@ -97,6 +97,23 @@ section{min-height:var(--h)}
 .card{border-radius:.6rem;color:var(--ink);padding:.6rem;width:8rem;text-align:center;margin:.3rem;line-height:1.15}
 .card b{display:block;font:400 2rem/1.1 Righteous,Outfit,sans-serif}.card span{display:block;font-size:.8rem;overflow:hidden;max-height:2.3em}
 .tall #end .card{width:6.2rem;padding:.4rem}.tall #end .card b{font-size:1.5rem}.tall #end .card span{font-size:.7rem}
+/* Gesichter */
+.face{display:inline-flex;align-items:center;justify-content:center;flex:none;width:2.4rem;height:2.4rem;border-radius:50%;overflow:hidden;color:var(--ink);font-weight:900;font-size:1.2rem;line-height:1}
+.face img{display:block;width:100%;height:100%;object-fit:cover}
+.chip{padding:.2rem 1rem .2rem .25rem}.chip .face{margin-right:.5rem}#who .chip{border-radius:2rem;min-height:0;border:.2rem solid #fff}#who .chip.ready{border-color:var(--sun);background:var(--sun)}
+#won{display:flex;align-items:center}#won .face{width:4.4rem;height:4.4rem;font-size:2rem;margin-right:1rem}
+#rank div{display:flex;align-items:center;border:.2rem solid transparent}#rank div.ready{border-color:var(--sun)}#rank .face{margin-right:.6rem;width:2.8rem;height:2.8rem}#rank p{min-width:0;flex:1}
+#champf .face{width:9rem;height:9rem;font-size:4.5rem;margin:0 auto}.tall #champf .face{width:7rem;height:7rem}
+#final div{align-items:center}#final .face{margin-right:.7rem}#final span:nth-child(2){flex:1;text-align:left}
+/* Profil */
+#profile{max-width:32rem;margin:0 auto;padding:1rem 1.2rem 1.4rem;display:flex;flex-direction:column}
+#profile h1,#profile h2{color:var(--sun)}#profile h1{font-size:2rem;padding-right:3.2rem}#profile h2{font-size:1.2rem;margin:1rem 0 .4rem}
+.big{display:flex;align-items:center;margin:.9rem 0}.big .face{width:6.5rem;height:6.5rem;font-size:3rem;margin-right:1rem}.big>div{flex:1}.big button{width:100%;margin-bottom:.5rem}
+#cols{display:flex;justify-content:space-between}#cols button{width:2.8rem;height:2.8rem;min-height:0;padding:0;border-radius:50%;border:.25rem solid transparent}#cols button.on{border-color:#fff}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:.5rem}#stats div{background:var(--deep);border-radius:.6rem;padding:.5rem;text-align:center;line-height:1.2}#stats b{display:block;font:400 1.7rem/1.1 Righteous,Outfit,sans-serif;color:var(--sun)}#stats span{font-size:.85rem}
+#profile .rows button{width:100%;margin-top:.6rem}
+#pme{display:flex;align-items:center;background:none;padding:0;min-height:2.8rem}#pme .face{margin-right:.6rem}
+#votes{width:100%;margin-top:.5rem}
 /* Laden, Abfrage */
 #over{position:fixed;top:0;left:0;right:0;bottom:0;min-height:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem}
 #over p{font-size:2rem;font-weight:900;margin-bottom:1rem}#over button{min-width:18rem;margin-top:.8rem;font-size:1.3rem}
@@ -127,6 +144,7 @@ section{min-height:var(--h)}
   <div class="btns">
    <button class="main" id="host">Dieser Bildschirm ist der Host<span>Für den Fernseher. Von hier kommt die Musik.</span></button>
    <button id="play">Mit dem Handy mitspielen<span>QR-Code scannen oder Code eingeben</span></button>
+   <button id="prof">Mein Profil<span>Name, Foto und Statistik</span></button>
   </div>
   <p id="msg" role="status"></p>
  </div>
@@ -138,10 +156,10 @@ section{min-height:var(--h)}
  <div>
   <h1>Handys raus!</h1>
   <p>QR-Code scannen und Namen eingeben. Oder die Seite am Handy öffnen und diesen Code eintippen:</p>
-  <p id="code">······</p>
+  <p id="code">··· ··· ···</p>
   <div id="who"></div>
   <p class="soft" id="hint"></p>
-  <div class="pickh"><span>Welche Musik? Mehrere möglich.</span><span class="soft" id="cnt"></span></div>
+  <div class="pickh"><span>Musik (mehrere möglich)</span><span class="soft" id="cnt"></span></div>
   <div class="mix" id="mix"></div>
   <div class="go"><button class="main" id="go">Spiel starten</button><button id="reset">Karten löschen</button><button id="leave">Zurück</button></div>
  </div>
@@ -158,10 +176,10 @@ section{min-height:var(--h)}
 <section id="reveal" hidden>
  <div class="up"><div id="pic"></div><div><div id="year"></div><p id="rt"></p><p id="ra"></p><div id="won"></div></div></div>
  <div id="rank"></div>
- <div class="low"><p class="soft">Hörprobe: <a id="rlink" target="_blank" rel="noopener">Apple Music</a></p><button id="menu">Menü</button><button class="main" id="next">Nächster Song</button></div>
+ <div class="low"><div><p id="rwait"></p><p class="soft">Hörprobe: <a id="rlink" target="_blank" rel="noopener">Apple Music</a></p></div><button id="menu">Menü</button><button class="main" id="next">Nächster Song</button></div>
 </section>
 
-<section id="end" hidden><div class="in">
+<section id="end" hidden><div class="in"><div id="champf"></div>
  <p class="soft">Zehn Karten sind voll</p><h1 id="champ"></h1><div class="fan" id="fan"></div><div id="final"></div>
  <div><button class="main" id="again">Neue Runde</button></div>
 </div></section>
@@ -171,11 +189,12 @@ section{min-height:var(--h)}
 <section id="phone" hidden>
  <form id="join" hidden>
   <h1>Mitspielen</h1>
-  <label for="pcode">Code vom Fernseher</label><input type="text" id="pcode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <div class="big"><span id="jface"></span><div><button type="button" id="jpic">Foto aufnehmen oder wählen</button><p class="soft">Freiwillig. Es erscheint nur in dieser Runde am Fernseher.</p></div></div>
+  <div id="jcode"><label for="pcode">Code vom Fernseher</label><input type="text" id="pcode" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
   <label for="pname">Dein Name</label><input type="text" id="pname" maxlength="12" autocomplete="nickname">
   <button class="main">Los geht's</button>
  </form>
- <div id="phead"><span id="pstat" role="status"></span><span id="pcount"></span></div>
+ <div id="phead"><button id="pme" aria-label="Mein Profil"><span id="pface"></span><span id="pstat" role="status"></span></button><span id="pcount"></span></div>
  <div id="ask" hidden>
   <h2>Wie heißt der Song?</h2><div class="four" id="ot"></div>
   <h2>Wer ist das?</h2><div class="four" id="oa4"></div>
@@ -184,15 +203,26 @@ section{min-height:var(--h)}
   <input type="range" id="yr" min="1960" max="2026" aria-label="Jahr"><div class="ends soft"><span>1960</span><span>2026</span></div>
   <button class="main" id="send"></button>
  </div>
- <div id="pmid"><h1 id="pbig"></h1><p id="psub"></p><p id="plink" hidden style="margin-top:.6rem"><a target="_blank" rel="noopener" style="color:var(--soft)">Song bei Apple Music öffnen</a></p></div>
- <div id="pmix" hidden><div class="pickh"><span>Welche Musik? Mehrere möglich.</span><span class="soft" id="pcnt"></span></div><div class="mix" id="pm"></div></div>
- <button class="main" id="pgo" hidden></button><button id="pother" hidden></button>
+ <div id="pmid"><h1 id="pbig"></h1><p id="psub"></p><p id="plink" hidden style="margin-top:.6rem">Song öffnen: <a id="lap" target="_blank" rel="noopener" style="color:#fff">Apple Music</a> · <a id="lsp" target="_blank" rel="noopener" style="color:#fff">Spotify-Suche</a></p></div>
+ <div id="pmix" hidden><div class="pickh"><span>Musik (mehrere möglich)</span><span class="soft" id="pcnt"></span></div><div class="mix" id="pm"></div></div>
+ <button class="main" id="pgo" hidden></button><button id="pother" hidden></button><button id="votes" hidden></button>
  <div id="mine" hidden><h2></h2><div></div></div>
 </section>
 
+<section id="profile" hidden>
+ <h1>Mein Profil</h1>
+ <div class="big"><span id="oface"></span><div><button id="opic">Foto aufnehmen oder wählen</button><button id="odel">Foto entfernen</button></div></div>
+ <label for="oname"><b>Name</b></label><input type="text" id="oname" maxlength="12" autocomplete="nickname">
+ <h2>Farbe</h2><div id="cols"></div>
+ <h2>Statistik</h2><div id="stats"></div>
+ <div class="rows"><button class="main" id="osave">Fertig</button><button id="oreset">Statistik zurücksetzen</button><button id="owipe">Profil löschen</button></div>
+ <p class="soft" style="margin-top:.8rem">Dein Profil liegt nur auf diesem Handy.</p>
+</section>
+<input type="file" id="file" accept="image/*" hidden>
+
 <button id="fs" aria-label="Vollbild" title="Vollbild" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 
-<script src="songs.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="songs.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
