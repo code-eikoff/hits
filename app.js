@@ -19,8 +19,15 @@ function cleanSet(o){ // nur bekannte Werte übernehmen, sonst Standard
  SETS.forEach(function(s){r[s[0]]=s[3].some(function(v){return v[0]===o[s[0]]})?o[s[0]]:s[2]});return r;
 }
 function rules(o){return(o.sec?o.sec+" s Zeit":"ohne Zeitlimit")+", "+o.goal+" Karten zum Sieg, "+o.opt+" Antworten"}
-var MIXES=[["all","Alles gemischt"],["int","International"],["67","60er und 70er"],["89","80er und 90er"],["00","2000er bis heute"],["de","Deutsch"],["rock","Rock & Metal"],["hip","Hip-Hop & Rap"],["dance","Dance & Techno"],["party","Party & Schlager"],["film","Film & Serie"],["fun","Lustig & Kult"],["xmas","Weihnachten"],["x","Ü18"]];
-var FLAG={de:"d",rock:"r",hip:"h",dance:"e",party:"p",film:"f",fun:"l",xmas:"w",x:"x"};
+// Themen: [Überschrift, Gruppe, [Schlüssel, Name, Merkmal in songs.js]]. Innerhalb einer Gruppe gilt „oder“, zwischen den Gruppen „und“:
+// 80er + 90er + Rock = Rock aus den 80ern oder 90ern. Jahrzehnte haben statt eines Merkmals ihr Anfangsjahr.
+var THEMES=[
+ ["Jahrzehnt",0,[["60","60er",1960],["70","70er",1970],["80","80er",1980],["90","90er",1990],["00","2000er",2000],["10","2010er",2010],["20","2020er",2020]]],
+ ["Sprache",1,[["de","Deutsch","d"],["int","International","-"]]],
+ ["Musikrichtung",2,[["rock","Rock","r"],["metal","Metal","m"],["punk","Punk","k"],["indie","Indie","i"],["hip","Hip-Hop & Rap","h"],["dance","Dance & Techno","e"],["disco","Disco & Funk","c"],["soul","Soul & R&B","u"],["reg","Reggae & Ska","y"],["cntry","Country & Folk","t"],["party","Party & Schlager","p"],["ndw","NDW","g"],["kpop","K-Pop","K"]]],
+ ["Besonderes",2,[["sing","Mitsing-Hits","q"],["love","Balladen","v"],["one","One-Hit-Wonder","o"],["band","Boy- & Girlgroups","b"],["esc","Eurovision","a"],["film","Film & Serie","f"],["kids","Kinder & Disney","z"],["sun","Sommer & Latin","s"],["at","Österreich & Schweiz","j"],["fun","Lustig & Kult","l"],["xmas","Weihnachten","w"],["x","Ü18","x"]]]
+];
+var THEME={};THEMES.forEach(function(g){g[2].forEach(function(t){THEME[t[0]]={n:t[1],f:t[2],g:g[1]}})});
 // Musikvideo zur Auflösung: erst video.php (1 Suche je Song, 30 Tage gemerkt), sonst suche.php vom Klickschätzer
 var VIDEO=window.OW_VIDEO||["https://aufecht.de/klick/video.php","https://aufecht.de/klick/suche.php"];
 var BROKERS=window.OW_BROKERS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"]; // 1. Zeichen des Codes: A oder B
@@ -51,22 +58,26 @@ function face(p){
 }
 function hash(s){var a=2166136261,b=5381;for(var i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619)>>>0;b=(Math.imul(b,33)^s.charCodeAt(i))>>>0}return a.toString(36)+b.toString(36)}
 var drawn=""; // zuletzt gezeichneter Stand, damit nur bei Änderungen neu gezeichnet wird
-var SCREENS=["start","lobby","guess","reveal","end","phone","profile","settings"];
+var SCREENS=["start","lobby","guess","reveal","end","phone","profile","settings","themes"];
 function screen(n){SCREENS.forEach(function(s){show(s,s===n)});drawn="";fit()}
 function has(s,f){return s.f.indexOf(f)>=0}
+function cleanMix(m){return String(m||"").split(",").filter(function(k,i,l){return l.indexOf(k)===i&&THEME.hasOwnProperty(k)}).join(",")||"all"}
+function groups(m){var g=[[],[],[]];m.split(",").forEach(function(k){if(THEME.hasOwnProperty(k))g[THEME[k].g].push(k)});return g}
+function fits(s,k){var f=THEME[k].f;return typeof f==="number"?s.y>=f&&s.y<f+10:f==="-"?!has(s,"d"):has(s,f)}
 // Weihnachten und reines Ü18 kommen nur vor, wenn sie ausdrücklich gewählt sind
+var lists={};
 function songsFor(m){
- var l=m.split(","),out=[];
+ if(lists[m])return lists[m];
+ var g=groups(m).filter(function(l){return l.length}),keys=m.split(","),w=keys.indexOf("xmas")>=0,x=keys.indexOf("x")>=0,out=[];
  SONGS.forEach(function(s,i){
-  var hit=l.some(function(k){
-   if(k==="xmas"||k==="x")return has(s,FLAG[k]);
-   if(has(s,"w")||(has(s,"x")&&!has(s,"n")))return false;
-   return k==="all"||(k==="int"?!has(s,"d"):k==="67"?s.y<1980:k==="89"?s.y>=1980&&s.y<2000:k==="00"?s.y>=2000:has(s,FLAG[k]));
-  });
-  if(hit)out.push(i);
+  if((!w&&has(s,"w"))||(!x&&has(s,"x")&&!has(s,"n")))return;
+  for(var j=0;j<g.length;j++){for(var k=0,ok=false;k<g[j].length&&!ok;k++)ok=fits(s,g[j][k]);if(!ok)return}
+  out.push(i);
  });
- return out;
+ return lists[m]=out;
 }
+function mixName(m){return groups(m).filter(function(l){return l.length}).map(function(l){return l.map(function(k){return THEME[k].n}).join(", ")}).join(" + ")||"Alles gemischt"}
+function songNo(n){return String(n).replace(/(\d)(?=\d{3}$)/,"$1.")+(n===1?" Song":" Songs")}
 
 // ---------- Alles passt auf den Bildschirm ----------
 // Größte Schrift suchen, bei der die sichtbare Ansicht ohne Scrollen hineinpasst
@@ -80,7 +91,7 @@ function fit(){
  if(fitH!==H){fitH=H;root.style.setProperty("--h",H+"px")}
  for(var i=0;i<14;i++){
   if(fitS!==size){fitS=size;root.style.fontSize=size+"px"}
-  if(size<=min||(isPhone&&s==="settings"))break; // Einstellungen am Handy dürfen scrollen
+  if(size<=min||(isPhone&&(s==="settings"||s==="themes")))break; // Einstellungen und Themen am Handy dürfen scrollen
   var h=$(s).offsetHeight,w=root.scrollWidth;
   if(h<=H+1&&w<=W+1)break;
   size=Math.max(min,size*Math.min(.98,Math.sqrt(Math.min(H/h,W/w)))); // gleich in die Nähe springen
@@ -239,37 +250,20 @@ function chips(to,cls,click){fill(to,P.map(function(p){
  if(click){c.type="button";c.setAttribute("data-p",p.id);c.title=p.name+" entfernen";c.onclick=function(){click(p)}}return c}))}
 function kick(p){over(p.name+" aus der Runde nehmen?","Behalten",function(){show("over",false);$("go").focus()},"Entfernen",function(){show("over",false);P=P.filter(function(x){return x!==p});p.gone=1;out[p.id]=Date.now();draw();sync();$("go").focus()})}
 var out={};
-// Musikauswahl: mehrere Genres kombinierbar, Ü18 fragt einmal nach
-var ask18=0;
-function mixes(box,cb,now){
- var l=now.split(",");
- fill(box,MIXES.map(function(m){
-  var k=m[0],on=l.indexOf(k)>=0,wait=k==="x"&&!on&&Date.now()<ask18,b=el("button",on||wait?"on":"",wait?"Alle über 18? Nochmal tippen":m[1]);
-  b.type="button";b.setAttribute("aria-pressed",on);b.setAttribute("data-k",k);
-  b.onclick=function(){
-   if(k==="x"&&!on&&!wait){ask18=Date.now()+6000;mixes(box,cb,now);box.querySelector("[data-k=x]").focus();fit();setTimeout(function(){if(ask18&&Date.now()>=ask18&&box.offsetParent){ask18=0;mixes(box,cb,now);fit()}},6100);return}
-   ask18=0;
-   var n=k==="all"?["all"]:on?l.filter(function(x){return x!==k}):l.filter(function(x){return x!=="all"}).concat(k);
-   cb(n.length?n.join(","):"all");
-  };
-  return b;
- }));
-}
 var mixT=0;
 function setMix(m){
- m=String(m||"").split(",").filter(function(k,i,l){return l.indexOf(k)===i&&MIXES.some(function(x){return x[0]===k})}).join(",")||"all";
- if(m!==mix){mix=m;coming=null;clearTimeout(mixT);mixT=setTimeout(function(){if(phase==="lobby")prepare().catch(function(){})},1200)}draw();sync();
+ m=cleanMix(m);if(!songsFor(m).length)return;
+ if(m!==mix){mix=m;coming=null;clearTimeout(mixT);mixT=setTimeout(function(){if(phase==="lobby")prepare().catch(function(){})},1200)}drawView();draw();sync();
 }
 function draw(){
  if(!tv)return;
  if(phase==="lobby")P=P.filter(function(p){return here(p)||p.cards.length||Date.now()-p.seen<120000});
- var now=JSON.stringify([phase,round,mix,!!box,ask18>Date.now(),S,P.map(function(p){return[p.id,p.name,p.col,p.ph,p.cards.length,here(p),ready(p),!!p.ans,p.skip]})]);
+ var now=JSON.stringify([phase,round,mix,!!box,S,P.map(function(p){return[p.id,p.name,p.col,p.ph,p.cards.length,here(p),ready(p),!!p.ans,p.skip]})]);
  if(now===drawn)return;drawn=now;
  if(phase==="lobby"){
-  var f=document.activeElement&&$("mix").contains(document.activeElement)&&document.activeElement.getAttribute("data-k");
   var fp=document.activeElement&&document.activeElement.getAttribute("data-p");
   chips($("who"),function(p){return ready(p)&&here(p)?" ready":""},kick);if(fp&&$("who").querySelector("[data-p='"+fp+"']"))$("who").querySelector("[data-p='"+fp+"']").focus();
-  mixes($("mix"),setMix,mix);if(f)$("mix").querySelector("[data-k='"+f+"']").focus();$("cnt").textContent=pool().length+" Songs";
+  $("mixn").textContent=mixName(mix);$("cnt").textContent=songNo(pool().length);
   var n=P.filter(here).length,had=P.some(function(p){return p.cards.length});
   $("hint").textContent=!box?"Verbindung wird aufgebaut …":!P.length?"Noch niemand da.":!n?"Alle Handys sind gerade weg.":!allReady()?"Es fehlt noch: "+names(away(ready)):"Alle bereit! Starten kann der Fernseher oder "+P.filter(here)[0].name+" am Handy.";
   var dis=!allReady();$("go").disabled=dis;if(!dis&&document.activeElement===document.body)$("go").focus();$("go").textContent=had?"Weiterspielen":"Spiel starten";show("reset",had);$("rules").textContent=rules(S);fit();
@@ -285,7 +279,7 @@ function host(){
  if(!subtle){$("msg").textContent="Dieser Browser ist zu alt für die sichere Verbindung. Bitte einen aktuelleren verwenden.";return}
  tv=true;phase="lobby";
  var g=store("ow_game");
- if(!P.length&&g&&Date.now()-g.at<108e5&&g.q&&g.p.some(function(p){return p.cards.length})){mix=g.mix;game=g.q;P=g.p.map(function(p){p.seen=0;p.ans=null;p.res=0;return p})}
+ if(!P.length&&g&&Date.now()-g.at<108e5&&g.q&&g.p.some(function(p){return p.cards.length})){mix=cleanMix(g.mix);game=g.q;P=g.p.map(function(p){p.seen=0;p.ans=null;p.res=0;return p})}
  else if(!P.length)store("ow_game",{at:0,p:[]}); // alte Fotos nicht liegen lassen
  if(!game)game=Math.random().toString(36).slice(2,8);
  full(true);awake();
@@ -358,7 +352,8 @@ function prepare(){
  if(coming)return coming;
  var tries=0,net=0,mine;
  function one(){
-  var all=pool(),free=all.filter(function(i){return used.indexOf(i)<0&&P.every(function(p){return p.cards.indexOf(i)<0})});
+  var all=pool(),u={};used.forEach(function(i){u[i]=1});
+  var free=all.filter(function(i){return!u[i]&&P.every(function(p){return p.cards.indexOf(i)<0})});
   if(free.length<3){ // Auswahl durchgespielt: wieder von vorn, aber ohne die schon verteilten Karten
    used=used.filter(function(i){return all.indexOf(i)<0});free=all.filter(function(i){return P.every(function(p){return p.cards.indexOf(i)<0})});if(!free.length)free=all}
   var i=free[rnd(free.length)];used.push(i);store("ow_used",used);
@@ -373,23 +368,29 @@ function prepare(){
  coming=mine;mine.catch(function(){if(coming===mine)coming=null});
  return mine;
 }
+var sung=null; // wer singt welchen Titel, wegen gleichnamiger Songs und Coverversionen
+function sings(a,t){
+ if(!sung){sung={};SONGS.forEach(function(s){sung[norm(first(s.a))+"|"+norm(s.t)]=1})}
+ return sung[norm(first(a))+"|"+norm(t)]===1;
+}
 function choices(i){
  var s=SONGS[i];
- var adult=has(s,"x")&&!has(s,"n"),kind=["x","w","r","h","e","p","f","l"].filter(function(f){return has(s,f)});
- // Falsche Antworten aus gleicher Sprache, möglichst gleichem Genre und ähnlicher Zeit
+ var adult=has(s,"x")&&!has(s,"n"),mine=function(f){return has(s,f)},kind=["x","w","r","h","e","p","f","l","v","s","u"].filter(mine),fine=["K","g","a","j","z","y","t","m","k","c","u","b","i"].filter(mine).slice(0,1);
+ // Falsche Antworten aus gleicher Sprache, möglichst gleichem Stil (erst eng, dann grob) und ähnlicher Zeit
  function near(ok,key){
   var out=[],seen={};seen[norm(s[key])]=1;
-  [[1,10],[1,20],[0,10],[0,99],[0,99,1]].forEach(function(step){shuffle(SONGS).forEach(function(x){
-   if(out.length>=S.opt-1||seen[norm(x[key])]||(!step[2]&&has(x,"d")!==has(s,"d"))||Math.abs(x.y-s.y)>step[1]||!ok(x))return;
+  [[2,10],[1,10],[1,20],[0,10],[0,99],[0,99,1]].forEach(function(step){var need=step[0]===2&&fine.length?fine:kind;if(out.length<S.opt-1)shuffle(SONGS).forEach(function(x){
+   if(out.length>=S.opt-1||(!step[2]&&has(x,"d")!==has(s,"d"))||Math.abs(x.y-s.y)>step[1])return;
    if((has(x,"x")&&!has(x,"n")&&!adult)||(!step[2]&&has(x,"w")!==has(s,"w")))return;
-   if(step[0]&&kind.length&&!kind.some(function(f){return has(x,f)}))return;
+   if(step[0]&&need.length&&!need.some(function(f){return has(x,f)}))return;
+   if(seen[norm(x[key])]||!ok(x))return;
    seen[norm(x[key])]=1;out.push(x[key]);
   })});
   return out;
  }
  // Falsche Titel und falsche Interpreten stammen von verschiedenen Songs, sonst ließe sich kombinieren
- var wrongA=near(function(x){return norm(first(x.a))!==norm(first(s.a))},"a");
- var wrongT=near(function(x){return x.a!==s.a&&wrongA.indexOf(x.a)<0},"t");
+ var wrongA=near(function(x){return norm(first(x.a))!==norm(first(s.a))&&!sings(x.a,s.t)},"a");
+ var wrongT=near(function(x){return!sings(s.a,x.t)&&!wrongA.some(function(a){return sings(a,x.t)})},"t");
  return{t:shuffle(wrongT.concat(s.t)),a:shuffle(wrongA.concat(s.a))};
 }
 function stopAll(){clearInterval(timer);audio.pause();if(yt){try{yt.destroy()}catch(e){}yt=null}$("pic").textContent=""}
@@ -519,7 +520,7 @@ setInterval(function(){if(!tv)return;draw();sync();goOn();if(phase==="guess")all
 
 // ---------- Einstellungen ----------
 var setView=null; // {get,set,done}, solange die Seite offen ist
-function change(k,v){var o={};SETS.forEach(function(s){o[s[0]]=S[s[0]]});if(k==="*")o={};else o[k]=v;S=cleanSet(o);store("ow_set",S);drawSet();draw();sync()}
+function change(k,v){var o={};SETS.forEach(function(s){o[s[0]]=S[s[0]]});if(k==="*")o={};else o[k]=v;S=cleanSet(o);store("ow_set",S);drawView();draw();sync()}
 function drawSet(){
  if(!setView||$("settings").hidden)return;
  var now=setView.get(),a=document.activeElement&&document.activeElement.getAttribute("data-s");
@@ -530,10 +531,39 @@ function drawSet(){
  }));
  if(a){var f=$("setl").querySelector('[data-s="'+a+'"]');if(f)f.focus()}
 }
-function openSet(view){setView=view;$("settings").className=isPhone?"ph":"";screen("settings");drawSet();fit();scrollTo(0,0);$("sok").focus()}
+// Themen: Zahl am Knopf = so viele Songs bringt er zusammen mit der übrigen Auswahl. Ü18 fragt einmal nach
+var ask18=0;
+function drawThemes(){
+ if(!setView||$("themes").hidden)return;
+ var now=setView.get(),l=now==="all"?[]:now.split(","),g=groups(now),a=document.activeElement&&document.activeElement.getAttribute("data-k"),n=songsFor(now).length;
+ $("tsum").textContent=mixName(now);$("tcnt").textContent=songNo(n);$("tmsg").textContent=n<30?"Kleine Auswahl: Songs kommen bald doppelt.":TIPP;$("tmsg").className=n<30?"warn":"soft";
+ $("tall").className=l.length?"":"on";
+ fill($("thl"),THEMES.map(function(t){
+  var r=el("div","srow"),o=el("div","mix");r.setAttribute("role","group");r.setAttribute("aria-label",t[0]);r.appendChild(el("b","",t[0]));
+  t[2].forEach(function(m){
+   var k=m[0],on=l.indexOf(k)>=0,wait=k==="x"&&!on&&Date.now()<ask18,c=songsFor(g.map(function(x,i){return i===t[1]?k:x.join(",")}).filter(function(x){return x}).join(",")).length;
+   var b=el("button",on||wait?"on":"",wait?"Alle über 18? Nochmal tippen":m[1]);b.type="button";b.setAttribute("aria-pressed",on);b.setAttribute("data-k",k);b.disabled=!on&&!c;if(!wait)b.appendChild(el("small","",c));
+   b.onclick=function(){
+    if(k==="x"&&!on&&!wait){ask18=Date.now()+6000;drawThemes();fit();setTimeout(function(){if(ask18&&Date.now()>=ask18){ask18=0;drawThemes();fit()}},6100);return}
+    ask18=0;var v=cleanMix((on?l.filter(function(x){return x!==k}):l.concat(k)).join(","));
+    if(!songsFor(v).length){$("tmsg").textContent="Ohne „"+m[1]+"“ bleibt kein Song übrig.";$("tmsg").className="warn";return}
+    setView.set(v);
+   };
+   o.appendChild(b);
+  });
+  r.appendChild(o);return r;
+ }));
+ if(a){var f=$("thl").querySelector('[data-k="'+a+'"]');if(f)f.focus()}
+}
+var TIPP="Kombinieren geht: 80er + Rock spielt nur Rock aus den 80ern.";
+function drawView(){drawSet();drawThemes()}
+function openView(id,view){setView=view;$(id).className="page"+(isPhone?" ph":"");screen(id);drawView();fit();scrollTo(0,0);$(id).querySelector(".sbtn .main").focus()}
+function openSet(view){openView("settings",view)}
+function openThemes(view){openView("themes",view)}
 function closeSet(){if(!setView)return;var d=setView.done;setView=null;d()}
-$("sok").onclick=closeSet;$("sdef").onclick=function(){if(setView)setView.set("*",0)};
+$("sok").onclick=$("tok").onclick=closeSet;$("tall").onclick=function(){if(setView)setView.set("all")};$("sdef").onclick=function(){if(setView)setView.set("*",0)};
 $("opts").onclick=function(){openSet({get:function(){return S},set:change,done:function(){if(phase==="lobby"){screen("lobby");draw();$("opts").focus()}}})};
+$("mix").onclick=function(){openThemes({get:function(){return mix},set:setMix,done:function(){if(phase==="lobby"){screen("lobby");draw();$("mix").focus()}}})};
 
 // Fernbedienung
 var backAt=0;
@@ -641,7 +671,7 @@ function phone(c){
   if(opening)return;opening=true;if(bus)bus.close();
   vault(c).then(function(v){
    opening=false;bx=v;
-   bus=connect(BROKERS["AB".indexOf(c.charAt(0))],v.k,v.t+"alle",function(){join(!was)},function(m){if(!m.pl)return;st=m;seen=Date.now();if(m.e!=null)ends=Date.now()+m.e*1000;count();if(setView){if(m.p==="lobby"&&m.c===pid)drawSet();else closeSet()}draw()},function(){setTimeout(open,1500)});
+   bus=connect(BROKERS["AB".indexOf(c.charAt(0))],v.k,v.t+"alle",function(){join(!was)},function(m){if(!m.pl)return;st=m;seen=Date.now();if(m.e!=null)ends=Date.now()+m.e*1000;count();if(setView){if(m.p==="lobby"&&m.c===pid)drawView();else closeSet()}draw()},function(){setTimeout(open,1500)});
   });
  }
  // Statistik: jede Runde und jedes Spiel zählt genau einmal, auch nach dem Neuladen
@@ -697,10 +727,11 @@ function phone(c){
   [["pgo",btn,act],["pother",btn2,act2]].forEach(function(x){show(x[0],!!x[1]);$(x[0]).textContent=x[1];$(x[0]).disabled=!x[2];$(x[0]).onclick=function(){if(!x[2])return;x[2]();$(x[0]).disabled=true;setTimeout(function(){draw(true)},1200)}});
   var v=p==="guess"&&m&&st.k?st.k.indexOf(pid)>=0:false;show("votes",p==="guess"&&!!m&&st.n>0);
   if(p==="guess"&&st.k){$("votes").textContent=(v?"Doch weiterraten":"Song überspringen")+" ("+st.k.length+" von "+st.n+" nötig)";$("votes").onclick=function(){send({c:"skip",r:st.r,v:v?0:1})}}
-  show("pmix",boss&&p==="lobby");show("popts",boss&&p==="lobby");if(boss&&p==="lobby")mixes($("pm"),function(v){send({c:"mix",m:v});st.m=v;draw()},st.m);if(boss&&p==="lobby")$("pcnt").textContent=songsFor(st.m).length+" Songs";
+  show("pmix",boss&&p==="lobby");show("popts",boss&&p==="lobby");if(boss&&p==="lobby"){$("pmixn").textContent=mixName(st.m);$("pcnt").textContent=songNo(songsFor(st.m).length)}
   show("mine",!!(n&&!asking));if(n&&!asking){$("mine").firstElementChild.textContent="Deine Karten";fill($("mine").lastElementChild,m[2].slice().sort(function(a,z){return SONGS[a].y-SONGS[z].y}).map(card))}
   fit();
  }
+ $("pmix").onclick=function(){openThemes({get:function(){return st.m},set:function(v){send({c:"mix",m:v});st.m=v;drawThemes()},done:function(){screen("phone");draw(true)}})};
  $("popts").onclick=function(){openSet({get:function(){return st.f},set:function(k,v){send({c:"set",k:k,v:v});var o=k==="*"?{}:JSON.parse(JSON.stringify(st.f));if(k!=="*")o[k]=v;st.f=cleanSet(o);drawSet()},done:function(){screen("phone");draw(true)}})};
  form(true);fit();if(ok&&me.n&&me.c===c){form(false);go()}else(ok?$("pname"):$("pcode")).focus();
 }
