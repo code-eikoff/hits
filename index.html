@@ -151,12 +151,17 @@ section{min-height:var(--h)}
 #modes.page{max-width:80rem}#mbox{display:grid;grid-template-columns:23rem minmax(0,1fr);grid-gap:1.6rem;align-items:start}
 .mode{display:block;width:100%;text-align:left;font-size:1.25rem;line-height:1.2;padding:.5rem 1rem;margin-bottom:.45rem}.mode span{display:block;font-weight:500;font-size:.98rem;margin-top:.1rem}
 #mx{background:var(--deep);border-radius:.6rem;padding:.9rem 1.2rem;margin-bottom:.6rem}#mx h2{color:var(--sun);font-size:1.6rem}#mtext p{margin-top:.4rem;font-size:1.15rem;line-height:1.35}
-#modes .srow{grid-template-columns:15rem minmax(0,1fr);padding:.15rem 0}#modes .srow b{font-size:1.08rem;padding-right:.8rem}#modes .srow .mix button{font-size:1rem;margin:.15rem .4rem .15rem 0;padding:.3rem .8rem;min-height:2.3rem}
+#modes .srow{grid-template-columns:15rem minmax(0,1fr);padding:.05rem 0}#modes .srow b{font-size:1.08rem;padding-right:.8rem}#modes .srow .mix button{font-size:1rem;margin:.1rem .4rem .1rem 0;padding:.25rem .8rem;min-height:2.15rem}
 .tall #mbox,.ph #mbox{grid-template-columns:minmax(0,1fr);grid-gap:.6rem}.tall #ml,.ph #ml{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-gap:.4rem}.tall .mode,.ph .mode{margin:0;font-size:1.05rem;padding:.4rem .7rem}.tall .mode span,.ph .mode span{font-size:.85rem}
 .tall #modes .srow,#modes.ph .srow{grid-template-columns:minmax(0,1fr)}.tall #mtext p,.ph #mtext p{font-size:1.02rem}#modes.ph .srow{padding:.5rem 0}#modes.ph .srow .mix button{min-height:2.7rem}
 #modet{font-size:1rem;line-height:1.3;display:block}#lobby .pick{margin:.5rem 0}
 #prule{background:var(--deep);border-radius:.6rem;padding:.8rem 1rem;margin-top:1rem}#prule h2{font-size:1.15rem;color:var(--sun)}#prt p{margin-top:.35rem;line-height:1.35}
 #ask>div+div{margin-top:.9rem}
+/* Teams */
+.many .who{border:.1rem solid var(--ink)}
+.tgroup{display:flex;flex-wrap:wrap;align-items:center;border-left:.5rem solid;border-radius:.4rem;padding:.1rem 0 .1rem .8rem;margin-bottom:.5rem}.tgroup>b{width:100%;font-size:1.15rem;margin-bottom:.25rem}.tgroup .chip{margin-bottom:.3rem}
+#rank.tm{grid-template-columns:repeat(4,minmax(0,1fr))}.tall #rank.tm{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pteam h2{font-size:1.2rem;margin:.9rem 0 .4rem}#ptl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-gap:.5rem}.tpick{border:.2rem solid;border-left-width:.7rem;text-align:left;padding:.4rem .8rem;line-height:1.2;overflow-wrap:anywhere}.tpick span{display:block;font-weight:500;font-size:.95rem}#pshake{width:100%;margin-top:.5rem}
 /* Eigener Zeitstrahl am Handy */
 .gap{display:block;width:100%;min-height:2.7rem;padding:.2rem .8rem;background:none;border:.15rem dashed var(--soft);margin:.3rem 0}.gap.on{border-style:solid;border-color:var(--sun);background:var(--sun)}
 .stop{display:flex;align-items:center;border-radius:.6rem;color:var(--ink);padding:.4rem .8rem;line-height:1.2}.stop b{font:400 1.5rem/1 Righteous,Outfit,sans-serif;margin-right:.8rem}.stop span{min-width:0;overflow-wrap:anywhere;font-size:.95rem}
@@ -197,7 +202,7 @@ section{min-height:var(--h)}
 <section id="start"><div class="in">
  <div>
   <h1>Ohrwurm</h1>
-  <p class="lead">Ein Song läuft, alle raten am eigenen Handy: Titel, Interpret und Jahr. Wer am nächsten dran ist, bekommt die Karte. Oder ihr wählt einen anderen der sieben Spielmodi.</p>
+  <p class="lead">Ein Song läuft, alle raten am eigenen Handy: Titel, Interpret und Jahr. Wer am nächsten dran ist, bekommt die Karte. Oder ihr wählt einen anderen der acht Spielmodi.</p>
   <div class="btns">
    <button class="main" id="host">Dieser Bildschirm ist der Host<span>Für den Fernseher. Von hier kommt die Musik.</span></button>
    <button id="play">Mit dem Handy mitspielen<span>QR-Code scannen oder Code eingeben</span></button>
@@ -219,7 +224,7 @@ section{min-height:var(--h)}
   <button class="pick" id="mix"><span><span>Themen</span><b id="mixn"></b><span id="cnt"></span></span><em>Ändern</em></button>
   <button class="pick" id="mode"><span><span>Spielmodus</span><b id="moden"></b><span id="modet"></span></span><em>Ändern</em></button>
   <p class="soft" id="rules"></p>
-  <div class="go"><button class="main" id="go">Spiel starten</button><button id="opts">Einstellungen</button><button id="reset">Punktestand löschen</button><button id="leave">Zurück</button></div>
+  <div class="go"><button class="main" id="go">Spiel starten</button><button id="shake" hidden>Teams mischen</button><button id="opts">Einstellungen</button><button id="reset">Punktestand löschen</button><button id="leave">Zurück</button></div>
  </div>
 </section>
 
@@ -270,6 +275,7 @@ section{min-height:var(--h)}
   <button class="main" id="send"></button>
  </div>
  <div id="pmid"><h1 id="pbig"></h1><p id="psub"></p><div id="pres" hidden></div><p id="plink" hidden style="margin-top:.6rem">Song öffnen: <a id="lap" target="_blank" rel="noopener" style="color:#fff">Apple Music</a> · <a id="lsp" target="_blank" rel="noopener" style="color:#fff">Spotify-Suche</a></p></div>
+ <div id="pteam" hidden><h2>Dein Team</h2><div id="ptl"></div><button id="pshake" hidden>Teams neu mischen</button></div>
  <button class="pick" id="pmode" hidden><span><span>Spielmodus</span><b id="pmoden"></b></span><em>Ändern</em></button>
  <button class="pick" id="pmix" hidden><span><span>Themen</span><b id="pmixn"></b><span id="pcnt"></span></span><em>Ändern</em></button>
  <button id="popts" hidden>Einstellungen</button>
@@ -311,9 +317,10 @@ section{min-height:var(--h)}
 
 <button id="fs" aria-label="Vollbild" title="Vollbild" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 
-<script src="regeln.js?v=8"></script>
-<script src="songs.js?v=8"></script>
-<script src="songs2.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="regeln.js?v=9"></script>
+<script src="netz.js?v=9"></script>
+<script src="songs.js?v=9"></script>
+<script src="songs2.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
