@@ -8,11 +8,23 @@ App: https://code-eikoff.github.io/hits/
 
 Settings → Pages → Source „Deploy from a branch“ → Branch „main“ → Save.
 
-## Regeln
+## Spielmodi
 
-- Titel richtig: 10 Punkte. Interpret richtig: 10 Punkte. Jahr genau: 10 Punkte, im Standard je Jahr daneben einer weniger.
-- Die meisten Punkte bekommen die Karte. Bei Gleichstand gewinnt der schnellere Tipp.
-- Das Spiel startet erst, wenn alle verbundenen Handys „Bereit“ gedrückt haben.
+In der Lobby über „Spielmodus“, am Fernseher oder am Handy des Spielleiters. Die Regeln des gewählten Modus stehen in der Lobby auf jedem Handy.
+
+| Modus | Geraten wird | Karte oder Punkte |
+|---|---|---|
+| Klassisch | Titel, Interpret, Jahr | Die meisten Punkte bei diesem Song bekommen die Karte, bei Gleichstand der schnellere Tipp |
+| Jeder kann gewinnen | Titel, Interpret, Jahr | Karte für jeden mit mindestens 2 von 3 Richtigen, Jahr bis 2 daneben |
+| Punktejagd | Titel, Interpret, Jahr | Alle Punkte zählen zusammen, 5 extra für den Schnellsten, keine Karten |
+| Zeitstrahl | Stelle im eigenen Zeitstrahl | Karte für jeden, der richtig einordnet |
+| Blitz | Titel, Interpret | Wie Klassisch, ohne Jahr |
+| Alles oder nichts | Titel, Interpret, Jahr | Karte nur, wenn alles stimmt, Jahr bis 1 daneben |
+| Manuell | frei wählbar | alle Regeln einzeln einstellbar |
+
+Punkte bei Klassisch: Titel 10, Interpret 10, Jahr 10 und je Jahr daneben 1 weniger. Das Spielende ist in jedem Modus wählbar: Karten (bei Punktejagd Punkte) oder eine feste Zahl Songs. Stehen am Ende mehrere gleich, gewinnen sie gemeinsam. Beim Zeitstrahl beginnt jeder mit einem Song, der nicht als Karte zählt.
+
+Modi und Regeln stehen in `regeln.js` in den Listen `MODES` und `RULES`. Die Erklärungen entstehen daraus von selbst.
 
 ## Themen
 
@@ -24,12 +36,11 @@ Neue Themen kommen in `app.js` in die Liste `THEMES`.
 
 In der Lobby über „Einstellungen“, am Fernseher oder am Handy des Spielleiters (das erste verbundene Handy). In Klammern der Standard:
 
-- Ratezeit (45 s), Karten zum Sieg (10), Antworten zur Auswahl (4)
-- Punkte fürs Jahr (bis 9 daneben), Countdown vor dem Song (aus)
+- Ratezeit (45 s), Antworten zur Auswahl (4), Countdown vor dem Song (aus)
 - Weiter nach der Auflösung (alle bereit), Überspringen (Mehrheit), Tipp ändern (erlaubt)
 - Musikvideo zur Auflösung (an), Handy gilt als weg nach (30 s)
 
-Neue Einstellungen kommen in `app.js` in die Liste `SETS`. Der Fernseher merkt sich die Auswahl.
+Neue Einstellungen kommen in `regeln.js` in die Liste `SETS`. Der Fernseher merkt sich die Auswahl.
 
 ## Datenschutz
 
@@ -40,6 +51,7 @@ Neue Einstellungen kommen in `app.js` in die Liste `SETS`. Der Fernseher merkt s
 ## Dateien
 
 - `songs.js`, `songs2.js`: Songliste. Neue Songs als Zeile `Jahr|Interpret|Titel|Merkmale` ganz unten in `songs2.js` ergänzen, die Merkmale stehen oben in `songs.js`.
+- `regeln.js`: Spielmodi, Punkte und Einstellungen
 - `app.js`, `index.html`: Fernseher und Handy
 
 Hörproben kommen von der iTunes Search API. Das Musikvideo zur Auflösung sucht `video.php` auf dem eigenen Webspace, der YouTube-Schlüssel steht nie in diesem Repo.
